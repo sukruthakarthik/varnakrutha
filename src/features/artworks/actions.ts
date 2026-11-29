@@ -8,7 +8,7 @@ import { BIN_RETENTION_DAYS, MAX_ARTWORK_IMAGES } from "@/lib/constants";
 import { artworkHasOpenOrder } from "@/services/orders";
 import { RepositoryError } from "@/services/types";
 import { AVAILABILITY, CATEGORIES, type Artwork, type Availability } from "@/types";
-import { artworkInputSchema, type ArtworkFormValues } from "./schemas";
+import { artworkInputSchema, type ArtworkFormValues, type ArtworkInput } from "./schemas";
 
 const idSchema = z.string().uuid();
 const slugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
@@ -200,7 +200,7 @@ export async function replaceArtworkImages(
     }
 
     const swap = (url: string) => swaps.get(url) ?? url;
-    await admin.dataSource.artworks.update(id, {
+    const common = {
       title: artwork.title,
       slug: artwork.slug,
       description: artwork.description,
@@ -208,17 +208,18 @@ export async function replaceArtworkImages(
       year: artwork.year,
       medium: artwork.medium,
       categories: artwork.categories,
-      width: artwork.width,
-      height: artwork.height,
-      pixelWidth: artwork.pixelWidth,
-      pixelHeight: artwork.pixelHeight,
       price: artwork.price,
       shippingFee: artwork.shippingFee,
       availability: artwork.availability,
       featured: artwork.featured,
       coverImage: artwork.coverImage ? swap(artwork.coverImage) : null,
       images: current.map(swap),
-    });
+    };
+    // Same rule as the artwork form: digital works keep pixel sizes, originals keep their physical size.
+    const input: ArtworkInput = artwork.categories.includes("digital")
+      ? { ...common, width: null, height: null, pixelWidth: artwork.pixelWidth, pixelHeight: artwork.pixelHeight }
+      : { ...common, width: artwork.width, height: artwork.height, pixelWidth: null, pixelHeight: null };
+    await admin.dataSource.artworks.update(id, input);
     revalidatePublic();
 
     await deleteFiles(admin, [...swaps.keys()]);

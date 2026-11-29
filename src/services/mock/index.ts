@@ -38,9 +38,11 @@ function toArtwork(
     story: input.story,
     year: input.year,
     medium: input.medium,
-    category: input.category,
+    categories: input.categories,
     width: input.width,
     height: input.height,
+    pixelWidth: input.pixelWidth,
+    pixelHeight: input.pixelHeight,
     price: input.price,
     shippingFee: input.shippingFee,
     availability: input.availability,
@@ -121,7 +123,7 @@ export function createMockDataSource(): DataSource {
           .filter(
             (a) =>
               (!filters.artistId || a.artistId === filters.artistId) &&
-              (!filters.category || a.category === filters.category) &&
+              (!filters.category || a.categories.includes(filters.category)) &&
               (!filters.availability || a.availability === filters.availability) &&
               (filters.featured === undefined || a.featured === filters.featured) &&
               Boolean(filters.inBin) === Boolean(a.deletedAt),

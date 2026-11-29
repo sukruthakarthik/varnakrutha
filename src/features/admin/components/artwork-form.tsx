@@ -14,9 +14,11 @@ import { Label } from "@/components/ui/label";
 import { createArtwork, updateArtwork } from "@/features/artworks/actions";
 import { artworkInputSchema, type ArtworkFormValues, type ArtworkInput } from "@/features/artworks/schemas";
 import { AVAILABILITY_META, CATEGORY_META } from "@/lib/constants";
-import { artworkPath } from "@/lib/site";
-import { AVAILABILITY, CATEGORIES, type Artwork } from "@/types";
-import { cmToInches, inchesToCm, slugify } from "@/utils/format";
+import { minLongSidePx, PRINT_MATERIAL_META, PRINT_MATERIALS, PRINT_SIZES, printOptions } from "@/lib/prints";
+import { absoluteUrl, artworkPath } from "@/lib/site";
+import { cn } from "@/lib/utils";
+import { AVAILABILITY, CATEGORIES, MAX_CATEGORIES, type Artwork, type Category } from "@/types";
+import { cmToInches, formatPrice, inchesToCm, slugify } from "@/utils/format";
 import { adminKeys } from "../hooks";
 import { Field } from "./form-field";
 import { ImageManager } from "./image-manager";
@@ -29,10 +31,12 @@ function toFormValues(a?: Artwork): ArtworkFormValues {
     story: a?.story ?? "",
     year: a?.year ?? new Date().getFullYear(),
     medium: a?.medium ?? "",
-    category: a?.category ?? "heritage",
+    categories: a?.categories ?? [],
     // Stored in cm; the form shows inches.
     width: cmToInches(a?.width ?? null),
     height: cmToInches(a?.height ?? null),
+    pixelWidth: a?.pixelWidth ?? null,
+    pixelHeight: a?.pixelHeight ?? null,
     price: a?.price ?? null,
     shippingFee: a?.shippingFee ?? null,
     availability: a?.availability ?? "available",
@@ -61,19 +65,36 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
     defaultValues: toFormValues(artwork),
   });
 
-  const [images, coverImage, category, slug, widthIn, heightIn] = watch([
+  const [images, coverImage, categories, slug, price, pixelWidth, pixelHeight, widthIn, heightIn] = watch([
     "images",
     "coverImage",
-    "category",
+    "categories",
     "slug",
+    "price",
+    "pixelWidth",
+    "pixelHeight",
     "width",
     "height",
   ]);
-  // Shown under the size boxes, so a typo (or a size typed in cm by mistake) stands out before saving.
+  // Digital works are printed to order, so they get pixel sizes and print prices instead of a physical size.
+  const digital = categories.includes("digital");
+  const toNumber = (v: unknown) => (typeof v === "number" && !Number.isNaN(v) ? v : null);
+  // Originals: shown under the inch boxes, so a typo (or a size typed in cm by mistake) stands out before saving.
+  const widthNum = toNumber(widthIn);
+  const heightNum = toNumber(heightIn);
   const sizeCheck =
-    typeof widthIn === "number" && typeof heightIn === "number" && widthIn > 0 && heightIn > 0
-      ? `Saved as ${Math.round(inchesToCm(widthIn)! * 10) / 10} × ${Math.round(inchesToCm(heightIn)! * 10) / 10} cm`
+    widthNum && heightNum && widthNum > 0 && heightNum > 0
+      ? `Saved as ${Math.round(inchesToCm(widthNum)! * 10) / 10} × ${Math.round(inchesToCm(heightNum)! * 10) / 10} cm`
       : null;
+  const prints = digital
+    ? printOptions({ categories, price: toNumber(price), pixelWidth: toNumber(pixelWidth), pixelHeight: toNumber(pixelHeight) })
+    : [];
+
+  // Tags work like on/off switches: click to add a category, click again to remove it.
+  function toggleCategory(c: Category) {
+    const next = categories.includes(c) ? categories.filter((x) => x !== c) : [...categories, c];
+    setValue("categories", next, { shouldDirty: true, shouldValidate: true });
+  }
   const titleField = register("title", {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
@@ -110,40 +131,101 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
             <Field id="title" label="Title" error={err("title")} className="sm:col-span-2">
               <Input id="title" aria-invalid={!!errors.title} {...titleField} />
             </Field>
-            <Field id="slug" label="URL slug" error={err("slug")} hint={artworkPath(slug || "…", artistSlug)} className="sm:col-span-2">
-              <Input id="slug" aria-invalid={!!errors.slug} {...register("slug", { onChange: () => setSlugTouched(true) })} />
+            <Field
+              id="slug"
+              label="Web address (URL slug)"
+              error={err("slug")}
+              hint={
+                // Plain-language help: most artists have never heard the word "slug".
+                <>
+                  {artwork
+                    ? "The last part of this painting's web link. Changing it breaks links you have already shared."
+                    : "Filled in for you from the title, so you can usually leave it. It's the last part of the painting's web link."}{" "}
+                  Use small letters, numbers and hyphens (-) only.
+                  <br />
+                  Link: <span className="break-all font-medium text-foreground/80">{absoluteUrl(artworkPath(slug || "…", artistSlug))}</span>
+                </>
+              }
+              className="sm:col-span-2"
+            >
+              <Input
+                id="slug"
+                placeholder="my-painting-title"
+                aria-invalid={!!errors.slug}
+                {...register("slug", { onChange: () => setSlugTouched(true) })}
+              />
             </Field>
-            <Field id="category" label="Category" error={err("category")}>
-              <NativeSelect id="category" {...register("category")}>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_META[c].label}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
+            <fieldset className="space-y-2 sm:col-span-2">
+              <legend className="text-sm font-medium leading-none">Categories</legend>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {CATEGORIES.map((c) => {
+                  const selected = categories.includes(c);
+                  return (
+                    <button
+                      key={c}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={!selected && categories.length >= MAX_CATEGORIES}
+                      onClick={() => toggleCategory(c)}
+                      className={cn(
+                        "rounded-full border px-3.5 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-foreground/20 hover:border-foreground/50",
+                      )}
+                    >
+                      {CATEGORY_META[c].label}
+                    </button>
+                  );
+                })}
+              </div>
+              {err("categories") ? (
+                <p className="text-sm text-destructive">{err("categories")}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Pick all that fit, up to {MAX_CATEGORIES}. A painting can be both Digital and Abstract.</p>
+              )}
+            </fieldset>
             <Field id="medium" label="Medium" error={err("medium")}>
-              <Input id="medium" placeholder="Watercolor on paper" {...register("medium")} />
+              <Input id="medium" placeholder={digital ? "Digital painting (Procreate)" : "Watercolor on paper"} {...register("medium")} />
             </Field>
             <Field id="year" label="Year" error={err("year")}>
               <Input id="year" type="number" inputMode="numeric" {...register("year", { valueAsNumber: true })} />
             </Field>
-            <Field id="price" label="Price (INR, optional)" error={err("price")}>
+            <Field
+              id="price"
+              label={digital ? "Your price per print (INR)" : "Price (INR, optional)"}
+              hint={digital ? "What you earn before commission. Printing is added on top." : undefined}
+              error={err("price")}
+            >
               <Input id="price" type="number" min={0} step="any" {...register("price", { valueAsNumber: true })} />
             </Field>
             <Field id="shippingFee" label="Shipping fee (INR, blank = free)" error={err("shippingFee")}>
               <Input id="shippingFee" type="number" min={0} step="any" {...register("shippingFee", { valueAsNumber: true })} />
             </Field>
-            <Field id="width" label="Width (inches)" error={err("width")} hint="Of the artwork itself, without a frame. Decimals are fine, e.g. 11.5">
-              <Input id="width" type="number" min={0} step="any" inputMode="decimal" {...register("width", { valueAsNumber: true })} />
-            </Field>
-            <Field id="height" label="Height (inches)" error={err("height")}>
-              <Input id="height" type="number" min={0} step="any" inputMode="decimal" {...register("height", { valueAsNumber: true })} />
-            </Field>
-            {sizeCheck && (
-              <p className="-mt-3 text-xs text-muted-foreground sm:col-span-2" aria-live="polite">
-                {sizeCheck}
-              </p>
+            {digital ? (
+              <>
+                <Field id="pixelWidth" label="Image width (pixels)" error={err("pixelWidth")} hint="From your file's properties, e.g. 6000">
+                  <Input id="pixelWidth" type="number" min={1} step={1} inputMode="numeric" {...register("pixelWidth", { valueAsNumber: true })} />
+                </Field>
+                <Field id="pixelHeight" label="Image height (pixels)" error={err("pixelHeight")} hint="e.g. 4000">
+                  <Input id="pixelHeight" type="number" min={1} step={1} inputMode="numeric" {...register("pixelHeight", { valueAsNumber: true })} />
+                </Field>
+                <PrintPreview options={prints} hasPrice={Boolean(toNumber(price))} hasPixels={Boolean(toNumber(pixelWidth) && toNumber(pixelHeight))} />
+              </>
+            ) : (
+              <>
+                <Field id="width" label="Width (inches)" error={err("width")} hint="Of the artwork itself, without a frame. Decimals are fine, e.g. 11.5">
+                  <Input id="width" type="number" min={0} step="any" inputMode="decimal" {...register("width", { valueAsNumber: true })} />
+                </Field>
+                <Field id="height" label="Height (inches)" error={err("height")}>
+                  <Input id="height" type="number" min={0} step="any" inputMode="decimal" {...register("height", { valueAsNumber: true })} />
+                </Field>
+                {sizeCheck && (
+                  <p className="-mt-3 text-xs text-muted-foreground sm:col-span-2" aria-live="polite">
+                    {sizeCheck}
+                  </p>
+                )}
+              </>
             )}
             <Field id="description" label="Short description" error={err("description")} className="sm:col-span-2">
               <Textarea
@@ -176,7 +258,8 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
             <ImageManager
               images={images}
               cover={coverImage}
-              category={category}
+              // Uploads are filed under the first chosen category's folder.
+              category={CATEGORIES.find((c) => categories.includes(c)) ?? null}
               slug={slug}
               onChange={(next, cover) => {
                 setValue("images", next, { shouldDirty: true });
@@ -221,5 +304,64 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
         </div>
       </div>
     </form>
+  );
+}
+
+/** Live preview of the prints buyers will be offered, so the artist sees the effect of file size and price. */
+function PrintPreview({
+  options,
+  hasPrice,
+  hasPixels,
+}: {
+  options: ReturnType<typeof printOptions>;
+  hasPrice: boolean;
+  hasPixels: boolean;
+}) {
+  const sizes = [...new Set(options.map((o) => o.size))];
+  return (
+    <div className="space-y-3 rounded-sm border border-border bg-secondary/40 p-4 text-sm sm:col-span-2">
+      <p className="font-medium">Prints buyers can order</p>
+      {!hasPixels || !hasPrice ? (
+        <p className="text-muted-foreground">Enter your price and the image size in pixels to see the print sizes and prices.</p>
+      ) : sizes.length === 0 ? (
+        <p className="text-destructive">
+          This file is too small to print sharply. The longer side needs at least {minLongSidePx(PRINT_SIZES[0]).toLocaleString("en-IN")} px.
+        </p>
+      ) : (
+        <>
+          <table className="w-full text-left">
+            <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+              <tr>
+                <th scope="col" className="py-1 font-medium">Size</th>
+                {PRINT_MATERIALS.map((m) => (
+                  <th key={m} scope="col" className="py-1 font-medium">
+                    {PRINT_MATERIAL_META[m].label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sizes.map((size) => (
+                <tr key={size} className="border-t border-border/60">
+                  <td className="py-1.5">{size}</td>
+                  {PRINT_MATERIALS.map((m) => {
+                    const o = options.find((x) => x.size === size && x.material === m);
+                    return (
+                      <td key={m} className="py-1.5">
+                        {o ? formatPrice(o.total) : "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-xs text-muted-foreground">
+            Buyer pays your price + printing (set by Varnakrutha), plus shipping. Bigger sizes appear when the file has enough pixels
+            {sizes.length < PRINT_SIZES.length && ` (${PRINT_SIZES[sizes.length]} needs about ${minLongSidePx(PRINT_SIZES[sizes.length]!).toLocaleString("en-IN")} px on the longer side)`}.
+          </p>
+        </>
+      )}
+    </div>
   );
 }

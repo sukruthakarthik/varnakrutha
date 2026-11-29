@@ -42,7 +42,7 @@ export const CATEGORY_META: Record<
   abstract: {
     label: "Abstract",
     storageFolder: "abstract",
-    description: "Colour, form and texture beyond the literal.",
+    description: "Colour, shape and feeling beyond the literal.",
   },
   other: {
     label: "Other",
@@ -50,6 +50,11 @@ export const CATEGORY_META: Record<
     description: "Experiments and creative expressions.",
   },
 };
+
+/** Readable labels for a list of categories, e.g. "Digital, Abstract". */
+export function categoryLabels(categories: readonly Category[]): string {
+  return categories.map((c) => CATEGORY_META[c].label).join(", ");
+}
 
 export const AVAILABILITY_META: Record<Availability, { label: string }> = {
   available: { label: "Available" },

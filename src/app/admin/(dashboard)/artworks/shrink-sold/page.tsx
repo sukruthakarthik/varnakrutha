@@ -1,5 +1,6 @@
 import { ShrinkSoldPhotos, type ShrinkCandidate } from "@/features/admin/components/shrink-sold-photos";
 import { requirePlatformAdminPage } from "@/lib/auth";
+import { CATEGORIES } from "@/types";
 
 export const metadata = { title: "Shrink sold works' photos" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,8 @@ export default async function ShrinkSoldPage() {
     id: a.id,
     title: a.title,
     slug: a.slug,
-    category: a.category,
+    // New copies are filed under the first category's folder, as the artwork form does.
+    category: CATEGORIES.find((c) => a.categories.includes(c)) ?? "other",
     images: a.images.map((i) => i.imageUrl),
   }));
 

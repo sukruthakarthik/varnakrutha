@@ -11,6 +11,9 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
+/** An artwork can sit in several categories at once (e.g. digital and abstract). */
+export const MAX_CATEGORIES = 5;
+
 export const AVAILABILITY = ["available", "sold", "reserved"] as const;
 export type Availability = (typeof AVAILABILITY)[number];
 
@@ -106,11 +109,16 @@ export interface Artwork {
   story: string | null;
   year: number | null;
   medium: string | null;
-  category: Category;
+  /** At least one, in CATEGORIES order. The first decides the storage folder for new uploads. */
+  categories: Category[];
   /** Centimetres */
   width: number | null;
   /** Centimetres */
   height: number | null;
+  /** Digital artworks only: the print file's size in pixels, which decides the print sizes offered. */
+  pixelWidth: number | null;
+  pixelHeight: number | null;
+  /** Physical works: the selling price. Digital works: the artist's price, before printing is added. */
   price: number | null;
   /** Rupees, added to the price for online orders; null = free shipping. */
   shippingFee: number | null;

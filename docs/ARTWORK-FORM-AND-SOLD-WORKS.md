@@ -164,6 +164,7 @@ Run these in Supabase (SQL editor), in order, then deploy:
 2. `supabase/migrations/20261129010000_deleted_items.sql`
 3. `supabase/migrations/20261130000000_lab_members.sql`
 4. `supabase/migrations/20261130010000_hidden_artworks.sql`
+5. `supabase/migrations/20261130020000_artist_portfolio.sql`: adds the cover painting, removes hyphens from artist addresses (old ones redirect), and lets artists delete photos left in their old folder.
 
 (Plus the migration for multiple categories and pixel sizes, if it isn't already applied.)
 

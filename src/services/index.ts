@@ -55,6 +55,11 @@ export const getPublishedArtist = cache(async (slug: string): Promise<Artist | n
   return artist?.approvedAt ? artist : null;
 });
 
+/** For an artist's old address (e.g. "dhyan-k-shetty"), their current one, so old links can redirect. */
+export const findArtistSlugRedirect = cache(async (oldSlug: string): Promise<string | null> => {
+  return (await getPublicDataSource()).artists.findSlugRedirect(oldSlug);
+});
+
 /** Every approved artist's artworks, newest first. (Supabase RLS enforces the same rule.) */
 export const getPublishedArtworks = cache(async (): Promise<Artwork[]> => {
   const [artists, artworks] = await Promise.all([

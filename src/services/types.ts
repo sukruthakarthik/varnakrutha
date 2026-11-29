@@ -36,6 +36,10 @@ export interface ArtistRepository {
   getBySlug(slug: string): Promise<Artist | null>;
   getById(id: string): Promise<Artist | null>;
   updateProfile(id: string, input: ArtistProfileInput): Promise<Artist>;
+  /** The artist's current address for an old one (e.g. "dhyan-k-shetty" → "dhyankshetty"), or null. */
+  findSlugRedirect(oldSlug: string): Promise<string | null>;
+  /** The artist's previous addresses; photos uploaded before a rename live under these folders. */
+  oldSlugs(artistId: string): Promise<string[]>;
   /** Marks the artist approved, if not already. */
   approve(id: string): Promise<void>;
 }
@@ -125,9 +129,10 @@ export interface StorageService {
   uploadProfileImage(params: UploadProfileImageParams): Promise<string>;
   /**
    * Deletes stored artwork images by the URLs uploadArtworkImage returned.
-   * URLs outside this artist's folder (e.g. bundled seed images) are ignored. Missing files are not an error.
+   * `artistSlugs`: the artist's current address and any old ones (their photo folders).
+   * URLs outside those folders (e.g. bundled seed images) are ignored. Missing files are not an error.
    */
-  deleteArtworkImages(artistSlug: string, urls: string[]): Promise<void>;
+  deleteArtworkImages(artistSlugs: string[], urls: string[]): Promise<void>;
 }
 
 export interface DataSource {

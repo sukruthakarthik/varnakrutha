@@ -20,8 +20,10 @@ create index if not exists lab_members_email_idx on public.lab_members (lower(em
 alter table public.lab_members enable row level security;
 
 -- Writes go through the server's service-role client only.
+drop policy if exists "platform admins read lab members" on public.lab_members;
 create policy "platform admins read lab members" on public.lab_members
   for select to authenticated using (public.is_platform_admin());
 
+drop policy if exists "members read their own row" on public.lab_members;
 create policy "members read their own row" on public.lab_members
   for select to authenticated using (user_id = auth.uid());

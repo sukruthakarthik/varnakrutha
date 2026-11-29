@@ -27,7 +27,16 @@ export default async function ReviewProfilePage({ params }: Props) {
   ]);
   if (!artist || !review) notFound();
 
-  const changes = changedProfileFields(artist, review.profile);
+  const coverOptions = (await dataSource.artworks.list({ artistId: artist.id })).map((a) => ({
+    id: a.id,
+    title: a.title,
+    image: a.coverImage,
+  }));
+  // The cover painting is stored as an id; show its title instead.
+  const titleOf = (id: string) => coverOptions.find((o) => o.id === id)?.title ?? id;
+  const changes = changedProfileFields(artist, review.profile).map((c) =>
+    c.label === "Cover painting" ? { ...c, live: c.live === "—" ? "Automatic (newest work)" : titleOf(c.live) } : c,
+  );
 
   return (
     <div className="space-y-8">
@@ -68,6 +77,7 @@ export default async function ReviewProfilePage({ params }: Props) {
 
       <ProfileForm
         profile={review.profile}
+        coverOptions={coverOptions}
         save={approveArtistProfile.bind(null, artist.id)}
         upload={uploadArtistProfileImage.bind(null, artist.id)}
         submitLabel="Approve & publish"

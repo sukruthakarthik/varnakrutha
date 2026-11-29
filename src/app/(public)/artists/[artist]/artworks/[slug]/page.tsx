@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { ArtworkDetail, artworkMetadata } from "@/features/artworks/artwork-page";
 import { artworkPath, siteConfig } from "@/lib/site";
-import { getPublicDataSource, getPublishedArtist } from "@/services";
+import { findArtistSlugRedirect, getPublicDataSource, getPublishedArtist } from "@/services";
 
 export const revalidate = 3600;
 
@@ -31,6 +31,11 @@ export default async function ArtistArtworkPage({ params }: Props) {
   // The site's own artist keeps the short URLs.
   if (resolved.artist === siteConfig.defaultArtistSlug) permanentRedirect(artworkPath(resolved.slug, resolved.artist));
   const { artist, artwork } = await getArtwork(resolved);
+  if (!artist) {
+    // The artist's old address (e.g. dhyan-k-shetty) moves to the new one.
+    const moved = await findArtistSlugRedirect(resolved.artist);
+    if (moved) permanentRedirect(artworkPath(resolved.slug, moved));
+  }
   if (!artist || !artwork) notFound();
   return <ArtworkDetail artist={artist} artwork={artwork} />;
 }

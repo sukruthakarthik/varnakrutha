@@ -23,11 +23,19 @@ function parseProfile(values: ArtistProfileFormValues) {
   return { ok: true as const, data: parsed.data };
 }
 
+/** The cover painting must be one of this artist's own artworks; anything else falls back to automatic. */
+async function ownCover(admin: AdminContext, artistId: string, coverArtworkId: string | null): Promise<string | null> {
+  if (!coverArtworkId) return null;
+  const artwork = await admin.dataSource.artworks.getById(coverArtworkId);
+  return artwork && artwork.artistId === artistId ? artwork.id : null;
+}
+
 /** Publishes the profile, approves the artist if this is their first approval, and clears any pending submission. */
 async function publish(admin: AdminContext, artistId: string, values: ArtistProfileFormValues): Promise<SaveProfileResult> {
   const parsed = parseProfile(values);
   if (!parsed.ok) return parsed;
-  await admin.dataSource.artists.updateProfile(artistId, parsed.data);
+  const coverArtworkId = await ownCover(admin, artistId, parsed.data.coverArtworkId);
+  await admin.dataSource.artists.updateProfile(artistId, { ...parsed.data, coverArtworkId });
   await admin.dataSource.artists.approve(artistId);
   await admin.dataSource.profileReviews.delete(artistId);
   revalidatePath("/", "layout");
@@ -42,7 +50,8 @@ export async function updateArtistProfile(values: ArtistProfileFormValues): Prom
 
     const parsed = parseProfile(values);
     if (!parsed.ok) return parsed;
-    await admin.dataSource.profileReviews.submit(admin.artist.id, parsed.data);
+    const coverArtworkId = await ownCover(admin, admin.artist.id, parsed.data.coverArtworkId);
+    await admin.dataSource.profileReviews.submit(admin.artist.id, { ...parsed.data, coverArtworkId });
     revalidatePath("/admin", "layout");
     return { ok: true, data: { message: "Submitted for review. It will go live once approved." } };
   } catch (error) {

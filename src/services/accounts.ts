@@ -20,12 +20,12 @@ export interface ProvisionedArtist {
   temporaryPassword?: string;
 }
 
-/** "naveen-kumar", then "naveen-kumar-2", ... */
+/** The artist's web address: their name without spaces or hyphens, "dhyankshetty", then "dhyankshetty2", ... */
 function uniqueSlug(name: string, taken: Iterable<string>): string {
-  const base = slugify(name) || "artist";
+  const base = slugify(name).replace(/-/g, "") || "artist";
   const used = new Set(taken);
   if (!used.has(base)) return base;
-  for (let n = 2; ; n++) if (!used.has(`${base}-${n}`)) return `${base}-${n}`;
+  for (let n = 2; ; n++) if (!used.has(`${base}${n}`)) return `${base}${n}`;
 }
 
 /** Starting profile from the application; the artist edits it, and an admin approves it before it is public. */
@@ -235,7 +235,7 @@ async function provisionMock(application: ArtistApplication): Promise<Provisione
     id: crypto.randomUUID(),
     slug: uniqueSlug(application.name, db.artists.map((a) => a.slug)),
     tagline: null,
-    heroLayout: "wide",
+    coverArtworkId: null,
     profileImage: null,
     youtube: null,
     facebook: null,

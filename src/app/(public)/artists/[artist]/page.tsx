@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { SocialLinks } from "@/components/common/social-links";
-import { Button } from "@/components/ui/button";
+import { notFound, permanentRedirect } from "next/navigation";
+import { SectionHeading } from "@/components/common/section-heading";
+import { ArtistStory } from "@/features/artists/components/artist-story";
+import { PortfolioHero } from "@/features/artists/components/portfolio-hero";
+import { pickCoverArtwork } from "@/features/artists/portfolio";
+import { ArtworkCard } from "@/features/artworks/components/artwork-card";
 import { GalleryExplorer } from "@/features/artworks/components/gallery-explorer";
-import { artistBrand, artistFirstName, artistPath, defaultOpenGraph, siteConfig } from "@/lib/site";
-import { getPublicDataSource, getPublishedArtist } from "@/services";
+import { artistBrand, artistPath, defaultOpenGraph, isSiteArtist, siteConfig } from "@/lib/site";
+import { findArtistSlugRedirect, getPublicDataSource, getPublishedArtist } from "@/services";
 import { truncate } from "@/utils/format";
 import GalleryLoading from "../../gallery/loading";
 
@@ -40,60 +41,60 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * An artist's portfolio: their chosen painting behind their name, their featured works, all their works,
+ * then their story with their photo.
+ */
 export default async function ArtistPage({ params }: Props) {
-  const artist = await getPublishedArtist((await params).artist);
-  if (!artist) notFound();
+  const slug = (await params).artist;
+  const artist = await getPublishedArtist(slug);
+  if (!artist) {
+    // Old addresses (e.g. /artists/dhyan-k-shetty) move to the new one.
+    const moved = await findArtistSlugRedirect(slug);
+    if (moved) permanentRedirect(artistPath(moved));
+    notFound();
+  }
+
   const artworks = await (await getPublicDataSource()).artworks.list({ artistId: artist.id });
-  const isOwnArtist = artist.slug === siteConfig.defaultArtistSlug;
+  const cover = pickCoverArtwork(artist, artworks);
+  // Every featured work, including the one behind the name at the top.
+  const featured = artworks.filter((a) => a.featured);
+  const credit = { name: artist.name, slug: artist.slug };
+  const contactHref = isSiteArtist(artist.slug) ? "/contact" : `/contact?artist=${encodeURIComponent(artist.slug)}`;
 
   return (
-    <div className="py-16 md:py-20">
-      <section className="container-page grid items-center gap-12 md:grid-cols-[0.7fr_1.3fr] md:gap-20">
-        <div className="relative mx-auto aspect-[4/5] w-full max-w-xs overflow-hidden rounded-t-full bg-secondary shadow-[0_30px_60px_-30px_rgb(60_38_20/0.45)] animate-in fade-in fill-mode-both duration-1000">
-          {artist.profileImage && (
-            <Image
-              src={artist.profileImage}
-              alt={`Portrait of ${artist.name}`}
-              fill
-              priority
-              sizes="(min-width: 768px) 25vw, 80vw"
-              className="object-cover"
-            />
-          )}
-        </div>
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-3 fill-mode-both delay-150 duration-1000">
-          <p className="eyebrow">{artist.name}</p>
-          <h1 className="text-balance text-5xl leading-[1.02] tracking-[-0.015em] md:text-7xl">
-            Art by <span className="italic text-primary">{artistFirstName(artist.name)}</span>
-          </h1>
-          {artist.tagline && <p className="text-lg text-foreground/70">{artist.tagline}</p>}
-          {artist.bio && (
-            <p className="max-w-2xl text-pretty font-serif text-xl leading-relaxed text-foreground/85">{artist.bio}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-4">
-            <Button asChild variant="outline">
-              <Link href={isOwnArtist ? "/contact" : `/contact?artist=${encodeURIComponent(artist.slug)}`}>
-                Contact about this artist&apos;s work
-              </Link>
-            </Button>
-            {isOwnArtist && (
-              <Link href="/about" className="link-draw text-xs uppercase tracking-[0.18em]">
-                Full story
-              </Link>
-            )}
-            <SocialLinks artist={artist} />
-          </div>
-        </div>
-      </section>
+    <>
+      <PortfolioHero artist={artist} cover={cover} contactHref={contactHref} />
 
-      <section className="container-page mt-20 space-y-10 md:mt-28" aria-labelledby="works-heading">
+      {featured.length > 0 && (
+        <section className="container-page py-20 md:py-28" aria-labelledby="featured-heading">
+          <SectionHeading id="featured-heading" eyebrow="Selected works" title="Featured" className="reveal mb-12" />
+          <ul className="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((a) => (
+              <li key={a.id}>
+                <ArtworkCard artwork={a} artist={credit} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section
+        id="works"
+        className="container-page scroll-mt-24 space-y-10 py-16 md:py-20"
+        aria-labelledby="works-heading"
+      >
         <h2 id="works-heading" className="text-4xl md:text-5xl">
-          Works by <span className="italic">{artist.name}</span>
+          All works by <span className="italic">{artist.name}</span>
         </h2>
         <Suspense fallback={<GalleryLoading />}>
           <GalleryExplorer artworks={artworks} artists={[{ id: artist.id, name: artist.name, slug: artist.slug }]} />
         </Suspense>
       </section>
-    </div>
+
+      <div className="py-16 md:py-24">
+        <ArtistStory artist={artist} />
+      </div>
+    </>
   );
 }

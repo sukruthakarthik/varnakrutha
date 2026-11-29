@@ -28,6 +28,8 @@ export interface MockDb {
   webhookEvents: string[];
   /** Parents who joined the shared Lab (/lab). */
   labMembers: LabMember[];
+  /** Old artist addresses that redirect to the new one, e.g. "dhyan-k-shetty" → the artist now at "dhyankshetty". */
+  artistSlugRedirects: { oldSlug: string; artistId: string }[];
 }
 
 const DB_DIR = path.join(process.cwd(), ".data");
@@ -47,10 +49,13 @@ async function load(): Promise<MockDb> {
     // Databases saved before the About fields existed lack them; fill them from the seed.
     db.artists = db.artists.map((a) => {
       const seed = seedArtists.find((s) => s.id === a.id);
+      // The home-page layout choice was replaced by the cover painting.
+      const rest: Artist & { heroLayout?: string } = { ...a };
+      delete rest.heroLayout;
       return {
-        ...a,
+        ...rest,
         tagline: a.tagline === undefined ? (seed?.tagline ?? null) : a.tagline,
-        heroLayout: a.heroLayout ?? "wide",
+        coverArtworkId: a.coverArtworkId ?? null,
         journey: a.journey ?? seed?.journey ?? [],
         inspiration: a.inspiration ?? seed?.inspiration ?? [],
         skills: a.skills ?? seed?.skills ?? [],
@@ -77,9 +82,17 @@ async function load(): Promise<MockDb> {
     db.orderEvents ??= [];
     db.webhookEvents ??= [];
     db.labMembers ??= [];
+    db.artistSlugRedirects ??= [];
+    // Artist addresses no longer have hyphens ("dhyan-k-shetty" → "dhyankshetty"); the old one redirects.
+    for (const artist of db.artists) {
+      const next = artist.slug.replace(/-/g, "");
+      if (next === artist.slug || db.artists.some((a) => a.slug === next)) continue;
+      db.artistSlugRedirects.push({ oldSlug: artist.slug, artistId: artist.id });
+      artist.slug = next;
+    }
     return db;
   } catch {
-    return structuredClone({ artists: seedArtists, artworks: seedArtworks, inquiries: [], profileReviews: [], applications: [], accounts: [], blockedEmails: [], orders: [], orderEvents: [], webhookEvents: [], labMembers: [] });
+    return structuredClone({ artists: seedArtists, artworks: seedArtworks, inquiries: [], profileReviews: [], applications: [], accounts: [], blockedEmails: [], orders: [], orderEvents: [], webhookEvents: [], labMembers: [], artistSlugRedirects: [] });
   }
 }
 

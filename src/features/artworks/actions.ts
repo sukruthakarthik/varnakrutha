@@ -41,7 +41,9 @@ function artworkFiles(artwork: Pick<Artwork, "images" | "coverImage">): string[]
 async function deleteFiles(admin: AdminContext, urls: string[]) {
   if (urls.length === 0) return;
   try {
-    await admin.dataSource.storage.deleteArtworkImages(admin.artist.slug, urls);
+    // Photos uploaded before the artist's address changed are in their old folder.
+    const slugs = [admin.artist.slug, ...(await admin.dataSource.artists.oldSlugs(admin.artist.id))];
+    await admin.dataSource.storage.deleteArtworkImages(slugs, urls);
   } catch (error) {
     console.error("Couldn't delete artwork images from storage", error);
   }

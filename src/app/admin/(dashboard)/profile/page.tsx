@@ -3,7 +3,7 @@ import { Clock, ExternalLink, EyeOff } from "lucide-react";
 import { ProfileForm } from "@/features/admin/components/profile-form";
 import { updateArtistProfile, uploadProfileImage } from "@/features/artists/actions";
 import { requireAdminPage } from "@/lib/auth";
-import { artistPath, isSiteArtist, siteConfig } from "@/lib/site";
+import { artistPath, isSiteArtist } from "@/lib/site";
 import { formatDate } from "@/utils/format";
 
 export const metadata = { title: "Profile" };
@@ -12,6 +12,12 @@ export default async function ProfilePage() {
   const { artist, dataSource, isPlatformAdmin } = await requireAdminPage();
   // Continue from a pending submission so the artist sees what they last sent.
   const pending = isPlatformAdmin ? null : await dataSource.profileReviews.get(artist.id);
+  // Choices for the cover painting: only works visitors can see.
+  const coverOptions = (await dataSource.artworks.list({ artistId: artist.id })).map((a) => ({
+    id: a.id,
+    title: a.title,
+    image: a.coverImage,
+  }));
 
   return (
     <div className="space-y-8">
@@ -19,7 +25,7 @@ export default async function ProfilePage() {
         <h1 className="text-4xl">Profile</h1>
         {artist.approvedAt && (
           <Link
-            href={artist.slug === siteConfig.defaultArtistSlug ? "/about" : artistPath(artist.slug)}
+            href={artistPath(artist.slug)}
             target="_blank"
             className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
           >
@@ -42,6 +48,7 @@ export default async function ProfilePage() {
 
       <ProfileForm
         profile={pending?.profile ?? artist}
+        coverOptions={coverOptions}
         save={updateArtistProfile}
         upload={uploadProfileImage}
         submitLabel={isPlatformAdmin ? "Save profile" : "Submit for review"}

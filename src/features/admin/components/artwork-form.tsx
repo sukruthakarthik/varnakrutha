@@ -304,9 +304,14 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
                 ))}
               </NativeSelect>
             </Field>
-            <div className="flex items-center gap-3">
-              <input id="featured" type="checkbox" className="size-4 accent-primary" {...register("featured")} />
-              <Label htmlFor="featured">Feature on the home page</Label>
+            <div className="space-y-1">
+              <div className="flex items-center gap-3">
+                <input id="featured" type="checkbox" className="size-4 accent-primary" {...register("featured")} />
+                <Label htmlFor="featured">Feature on my portfolio</Label>
+              </div>
+              <p className="pl-7 text-xs text-muted-foreground">
+                Featured works appear first on your page, and up to two of them may be shown on the Varnakrutha home page.
+              </p>
             </div>
           </CardContent>
         </Card>

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { TAGLINE_MAX_LENGTH } from "@/lib/constants";
-import { HERO_LAYOUTS } from "@/types";
 
 const optionalText = (max: number) =>
   z
@@ -57,7 +56,8 @@ export const artistProfileSchema = z.object({
     .max(TAGLINE_MAX_LENGTH, `Keep it to ${TAGLINE_MAX_LENGTH} characters or fewer`)
     .transform((v) => (v === "" ? null : v))
     .nullable(),
-  heroLayout: z.enum(HERO_LAYOUTS),
+  /** One of the artist's own artworks, shown behind their name on their portfolio. Null = automatic. */
+  coverArtworkId: z.string().uuid().nullable(),
   bio: optionalText(2000),
   profileImage: z.string().trim().max(1000).nullable(),
   instagram: optionalUrl,

@@ -1,27 +1,40 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { SectionHeading } from "@/components/common/section-heading";
 import { Button } from "@/components/ui/button";
-import { HomeHero } from "@/features/artists/components/home-hero";
+import { homeFeatured, pickCoverArtwork } from "@/features/artists/portfolio";
 import { ArtworkCard } from "@/features/artworks/components/artwork-card";
 import { ArtworkImage } from "@/features/artworks/components/artwork-image";
 import { CATEGORY_META } from "@/lib/constants";
+import { artistPath, artworkPath, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { getCurrentArtist, getPublicDataSource } from "@/services";
+import { getPublishedArtists, getPublishedArtworks } from "@/services";
 import { CATEGORIES } from "@/types";
 
 export const revalidate = 3600;
 
+/**
+ * The Varnakrutha home page. It belongs to the platform, not to any artist: everything on it comes from all
+ * approved artists' public works, picked by fixed rules, so no single profile or setting controls it.
+ */
 export default async function HomePage() {
-  const artist = await getCurrentArtist();
-  const ds = await getPublicDataSource();
-  const artworks = await ds.artworks.list({ artistId: artist.id });
+  const [artists, artworks] = await Promise.all([getPublishedArtists(), getPublishedArtworks()]);
+  const artistById = new Map(artists.map((a) => [a.id, a]));
+  const credit = (artistId: string) => {
+    const artist = artistById.get(artistId);
+    return artist ? { name: artist.name, slug: artist.slug } : undefined;
+  };
 
-  const hero = artworks.find((a) => a.featured) ?? artworks[0];
-  // The hero already shows one artwork large, so the Featured section skips it.
-  const featured = artworks.filter((a) => a.featured && a.id !== hero?.id).slice(0, 3);
+  const featured = homeFeatured(artworks);
+  const hero = featured[0];
+  const heroArtist = hero ? artistById.get(hero.artistId) : undefined;
   const recent = artworks.slice(0, 8);
+  const showcase = artists
+    .map((artist) => {
+      const own = artworks.filter((a) => a.artistId === artist.id);
+      return { artist, count: own.length, cover: pickCoverArtwork(artist, own) };
+    })
+    .filter((a) => a.count > 0);
   const categories = CATEGORIES.map((c) => ({
     slug: c,
     ...CATEGORY_META[c],
@@ -31,118 +44,134 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* 1. Hero */}
-      <HomeHero artist={artist} artwork={hero} />
+      {/* 1. Hero: the platform, over a featured painting */}
+      <section className="relative isolate flex min-h-[72vh] items-end overflow-hidden bg-[#1d1a17] text-[#faf7f2] md:min-h-[min(88vh,54rem)]">
+        {hero?.coverImage && (
+          <ArtworkImage src={hero.coverImage} alt={hero.title} sizes="100vw" priority className="-z-10 animate-settle" />
+        )}
+        <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/40 to-black/10" aria-hidden />
+        <div className="container-page w-full pb-14 pt-32 md:pb-20">
+          <div className="max-w-3xl space-y-6">
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#e9c9a8]">Original art · independent artists</p>
+            <h1 className="text-balance text-6xl leading-[0.95] tracking-[-0.02em] sm:text-7xl lg:text-[6.5rem]">
+              {siteConfig.name}
+            </h1>
+            <p className="max-w-xl text-pretty text-lg text-[#faf7f2]/85 md:text-xl">
+              {siteConfig.tagline}, by artists who share their work here for free.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Button asChild size="lg" className="group bg-[#faf7f2] text-[#1d1a17] hover:bg-[#e9c9a8]">
+                <Link href="/gallery">
+                  Explore the gallery <ArrowRight className="transition-transform group-hover:translate-x-1" aria-hidden />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="border-[#faf7f2]/50 text-[#faf7f2] hover:border-[#faf7f2] hover:bg-[#faf7f2] hover:text-[#1d1a17]">
+                <Link href="/artists">Meet the artists</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+        {hero && heroArtist && (
+          <Link
+            href={artworkPath(hero.slug, heroArtist.slug)}
+            className="absolute bottom-4 right-4 hidden items-center gap-2 rounded-full bg-black/50 px-4 py-2 text-sm text-white backdrop-blur-sm transition-colors hover:bg-black/70 sm:inline-flex md:bottom-6 md:right-6"
+          >
+            <span className="font-serif text-base">{hero.title}</span>
+            <span className="text-xs opacity-80">by {heroArtist.name}</span>
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        )}
+      </section>
 
-      {/* 2. Featured — editorial: one large work, the rest stacked beside it */}
+      {/* 2. Featured: each artist's own picks, at most two each */}
       {featured.length > 0 && (
-        <section className="container-page py-20 md:py-32" aria-labelledby="featured-heading">
-          <div className="reveal mb-14 flex flex-wrap items-end justify-between gap-6 md:mb-20">
+        <section className="container-page py-20 md:py-28" aria-labelledby="featured-heading">
+          <div className="reveal mb-12 flex flex-wrap items-end justify-between gap-6 md:mb-16">
             <SectionHeading id="featured-heading" eyebrow="Selected works" title="Featured Artworks" />
             <Link href="/gallery" className="link-draw group inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em]">
               View all works <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
           </div>
-          <ol className="grid gap-x-16 gap-y-16 lg:grid-cols-12">
-            {featured.map((a, i) => (
-              <li
-                key={a.id}
-                className={cn(
-                  i === 0 ? "lg:col-span-7 lg:row-span-2" : "lg:col-span-4 lg:col-start-9",
-                  i === 2 && "lg:mt-4",
-                )}
-              >
-                <div className="mb-4 flex items-center gap-3 font-serif text-sm text-muted-foreground">
-                  <span className="tabular-nums">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="h-px flex-1 bg-foreground/15" aria-hidden />
-                </div>
-                <ArtworkCard
-                  artwork={a}
-                  sizes={i === 0 ? "(min-width: 1024px) 55vw, 100vw" : "(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"}
-                />
+          <ul className="grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+            {featured.map((a) => (
+              <li key={a.id}>
+                <ArtworkCard artwork={a} artist={credit(a.artistId)} showArtist />
               </li>
             ))}
-          </ol>
+          </ul>
         </section>
       )}
 
-      {/* 3. About */}
-      <section className="bg-secondary/60 py-20 md:py-32">
-        <div className="container-page grid items-center gap-12 md:grid-cols-[0.8fr_1.2fr] md:gap-24">
-          <div className="reveal relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-t-full bg-secondary shadow-[0_30px_60px_-30px_rgb(60_38_20/0.45)]">
-            {artist.profileImage && (
-              <Image src={artist.profileImage} alt={`Portrait of ${artist.name}`} fill sizes="(min-width: 768px) 30vw, 90vw" className="object-cover" />
-            )}
-          </div>
-          <div className="reveal space-y-8">
-            <SectionHeading eyebrow="About the artist" title={artist.name} />
-            <p className="text-pretty font-serif text-2xl leading-snug text-foreground/85 md:text-[1.75rem]">{artist.bio}</p>
-            <Button asChild variant="outline">
-              <Link href="/about">Read the full story</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Categories */}
-      <section className="container-page py-20 md:py-32">
-        <SectionHeading eyebrow="Browse" title="Categories" className="reveal mb-14" />
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((c) => (
-            <li key={c.slug} className="reveal">
-              <Link
-                href={`/gallery?category=${c.slug}`}
-                className="group relative flex aspect-[3/2] items-end overflow-hidden rounded-sm bg-secondary p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:p-8"
-              >
-                <ArtworkImage
-                  src={c.cover}
-                  alt=""
-                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                  className="duration-[1400ms] group-hover:scale-[1.06]"
-                />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" aria-hidden />
-                <span className="relative flex w-full items-end justify-between gap-4 text-white">
-                  <span>
-                    <span className="block font-serif text-3xl transition-transform duration-500 group-hover:-translate-y-1 md:text-4xl">
-                      {c.label}
-                    </span>
-                    <span className="text-[0.7rem] uppercase tracking-[0.2em] opacity-85">
-                      {c.count} {c.count === 1 ? "work" : "works"}
-                    </span>
-                  </span>
-                  <ArrowRight
-                    className="size-5 shrink-0 -translate-x-2 opacity-0 transition-all duration-500 group-hover:translate-x-0 group-hover:opacity-100"
-                    aria-hidden
-                  />
-                </span>
+      {/* 3. Meet the artists */}
+      {showcase.length > 0 && (
+        <section className="bg-secondary/60 py-20 md:py-28" aria-labelledby="artists-heading">
+          <div className="container-page">
+            <div className="reveal mb-12 flex flex-wrap items-end justify-between gap-6">
+              <SectionHeading id="artists-heading" eyebrow="The artists" title="Meet the artists" />
+              <Link href="/artists" className="link-draw group inline-flex items-center gap-2 text-xs uppercase tracking-[0.18em]">
+                All artists <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
               </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* 5. Recent — a horizontal rail, each work at its own proportions like a hung row */}
-      {recent.length > 0 && (
-        <section className="py-20 md:py-32" aria-labelledby="recent-heading">
-          <div className="container-page reveal mb-12 flex flex-wrap items-end justify-between gap-6">
-            <SectionHeading id="recent-heading" eyebrow="From the studio" title="Recent Works" />
-            <p className="hidden text-xs uppercase tracking-[0.18em] text-muted-foreground md:block">Scroll to browse →</p>
-          </div>
-          <ul
-            className="no-scrollbar flex snap-x snap-mandatory items-end gap-8 overflow-x-auto px-5 pb-6 pt-4 md:gap-14 md:px-8 lg:scroll-px-[max(2rem,calc((100vw-76rem)/2))] lg:px-[max(2rem,calc((100vw-76rem)/2))]"
-            aria-label="Recent works"
-          >
-            {recent.map((a) => (
-              <li key={a.id} className="shrink-0 snap-start">
-                <Link href={`/artworks/${a.slug}`} className="group block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
-                  <div
-                    className="relative h-64 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 md:h-[22rem]"
-                    style={{ aspectRatio: a.width && a.height ? `${a.width} / ${a.height}` : "4 / 5" }}
+            </div>
+            <ul className={cn("grid gap-6 sm:grid-cols-2", showcase.length > 2 && "lg:grid-cols-3")}>
+              {showcase.map(({ artist, count, cover }) => (
+                <li key={artist.id} className="reveal">
+                  <Link
+                    href={artistPath(artist.slug)}
+                    className="group relative flex aspect-[4/3] items-end overflow-hidden rounded-sm bg-secondary p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <ArtworkImage src={a.coverImage} alt={a.title} sizes="(min-width: 768px) 30rem, 80vw" className="art-shadow" />
-                  </div>
-                  <p className="mt-5 font-serif text-lg transition-colors group-hover:text-primary">{a.title}</p>
-                  <p className="text-[0.7rem] uppercase tracking-[0.18em] text-muted-foreground">{a.medium}</p>
+                    <ArtworkImage
+                      src={cover?.coverImage ?? null}
+                      alt=""
+                      sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                      className="duration-[1400ms] group-hover:scale-[1.05]"
+                    />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" aria-hidden />
+                    <span className="relative text-white">
+                      <span className="block font-serif text-3xl">{artist.name}</span>
+                      <span className="text-[0.7rem] uppercase tracking-[0.2em] opacity-85">
+                        {count} {count === 1 ? "work" : "works"}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* 4. Categories, across all artists */}
+      {categories.length > 0 && (
+        <section className="container-page py-20 md:py-28">
+          <SectionHeading eyebrow="Browse" title="Categories" className="reveal mb-12" />
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.map((c) => (
+              <li key={c.slug} className="reveal">
+                <Link
+                  href={`/gallery?category=${c.slug}`}
+                  className="group relative flex aspect-[3/2] items-end overflow-hidden rounded-sm bg-secondary p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:p-8"
+                >
+                  <ArtworkImage
+                    src={c.cover}
+                    alt=""
+                    sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                    className="duration-[1400ms] group-hover:scale-[1.06]"
+                  />
+                  <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" aria-hidden />
+                  <span className="relative flex w-full items-end justify-between gap-4 text-white">
+                    <span>
+                      <span className="block font-serif text-3xl transition-transform duration-500 group-hover:-translate-y-1 md:text-4xl">
+                        {c.label}
+                      </span>
+                      <span className="text-[0.7rem] uppercase tracking-[0.2em] opacity-85">
+                        {c.count} {c.count === 1 ? "work" : "works"}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="size-5 shrink-0 -translate-x-2 opacity-0 transition-all duration-500 group-hover:translate-x-0 group-hover:opacity-100"
+                      aria-hidden
+                    />
+                  </span>
                 </Link>
               </li>
             ))}
@@ -150,23 +179,71 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 6. Contact CTA */}
-      <section className="container-page pb-8 pt-4">
-        <div className="reveal relative isolate overflow-hidden rounded-sm bg-[#1d1a17] px-8 py-20 text-center text-[#faf7f2] md:px-16 md:py-28">
+      {/* 5. Recent works, across all artists */}
+      {recent.length > 0 && (
+        <section className="py-20 md:py-28" aria-labelledby="recent-heading">
+          <div className="container-page reveal mb-12 flex flex-wrap items-end justify-between gap-6">
+            <SectionHeading id="recent-heading" eyebrow="Just added" title="Recent Works" />
+            <p className="hidden text-xs uppercase tracking-[0.18em] text-muted-foreground md:block">Scroll to browse →</p>
+          </div>
+          <ul
+            className="no-scrollbar flex snap-x snap-mandatory items-end gap-8 overflow-x-auto px-5 pb-6 pt-4 md:gap-14 md:px-8 lg:scroll-px-[max(2rem,calc((100vw-76rem)/2))] lg:px-[max(2rem,calc((100vw-76rem)/2))]"
+            aria-label="Recent works"
+          >
+            {recent.map((a) => {
+              const artist = artistById.get(a.artistId);
+              return (
+                <li key={a.id} className="shrink-0 snap-start">
+                  <Link
+                    href={artworkPath(a.slug, artist?.slug ?? siteConfig.defaultArtistSlug)}
+                    className="group block rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
+                  >
+                    <div
+                      className="relative h-64 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 md:h-[22rem]"
+                      style={{ aspectRatio: a.width && a.height ? `${a.width} / ${a.height}` : "4 / 5" }}
+                    >
+                      <ArtworkImage src={a.coverImage} alt={a.title} sizes="(min-width: 768px) 30rem, 80vw" className="art-shadow" />
+                    </div>
+                    <p className="mt-5 font-serif text-lg transition-colors group-hover:text-primary">{a.title}</p>
+                    <p className="text-[0.7rem] uppercase tracking-[0.18em] text-muted-foreground">
+                      {[artist?.name, a.medium].filter(Boolean).join(" · ")}
+                    </p>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {/* 6. For artists, and commissions */}
+      <section className="container-page grid gap-6 pb-8 pt-4 md:grid-cols-2">
+        <div className="reveal flex flex-col justify-between gap-8 rounded-sm border border-border bg-background p-8 md:p-12">
+          <div className="space-y-4">
+            <p className="eyebrow">For artists</p>
+            <h2 className="text-balance text-3xl leading-tight md:text-4xl">Get your own portfolio page, free</h2>
+            <p className="text-pretty text-foreground/75">
+              Can&apos;t afford a website of your own? Show your paintings here with your story, and let buyers reach
+              you through {siteConfig.name}.
+            </p>
+          </div>
+          <Button asChild variant="outline" className="self-start">
+            <Link href="/join">Join as an artist</Link>
+          </Button>
+        </div>
+        <div className="reveal relative isolate flex flex-col justify-between gap-8 overflow-hidden rounded-sm bg-[#1d1a17] p-8 text-[#faf7f2] md:p-12">
           {hero?.coverImage && (
-            <ArtworkImage src={hero.coverImage} alt="" sizes="100vw" className="-z-10 opacity-25 mix-blend-luminosity" />
+            <ArtworkImage src={hero.coverImage} alt="" sizes="50vw" className="-z-10 opacity-25 mix-blend-luminosity" />
           )}
-          <span className="absolute inset-0 -z-10 bg-gradient-to-b from-[#1d1a17]/30 to-[#1d1a17]" aria-hidden />
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#e9c9a8]">Commissions & enquiries</p>
-          <h2 className="mx-auto mt-6 max-w-3xl text-balance text-4xl leading-[1.05] md:text-6xl">
-            Bring an original home, or commission one painted <span className="italic text-[#e9c9a8]">just for you</span>
-          </h2>
-          <p className="mx-auto mt-6 max-w-xl text-pretty text-[#faf7f2]/70">
-            Enquire about an available work, or commission a piece of a place, a temple or a memory that matters to you.
-          </p>
-          <Button asChild size="lg" className="group mt-10 bg-[#faf7f2] text-[#1d1a17] hover:bg-[#e9c9a8]">
+          <div className="space-y-4">
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#e9c9a8]">Commissions & enquiries</p>
+            <h2 className="text-balance text-3xl leading-tight md:text-4xl">
+              Bring an original home, or commission one <span className="italic text-[#e9c9a8]">just for you</span>
+            </h2>
+          </div>
+          <Button asChild className="group self-start bg-[#faf7f2] text-[#1d1a17] hover:bg-[#e9c9a8]">
             <Link href="/contact">
-              Contact the Artist <ArrowRight className="transition-transform group-hover:translate-x-1" aria-hidden />
+              Contact us <ArrowRight className="transition-transform group-hover:translate-x-1" aria-hidden />
             </Link>
           </Button>
         </div>

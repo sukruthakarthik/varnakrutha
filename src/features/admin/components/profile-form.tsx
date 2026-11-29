@@ -20,15 +20,15 @@ import type { ActionResult } from "@/lib/action-result";
 import { TAGLINE_MAX_LENGTH } from "@/lib/constants";
 import { PROFILE_COMPRESSION, compressImage } from "@/lib/image-compression";
 import { formatBytes } from "@/utils/format";
+import { cn } from "@/lib/utils";
 import { Field } from "./form-field";
-import { HeroLayoutPicker } from "./hero-layout-picker";
 
 function toFormValues(a: ArtistProfileInput): ArtistProfileFormValues {
   return {
     name: a.name,
     tagline: a.tagline ?? "",
-    // Submissions saved before layouts existed have no value.
-    heroLayout: a.heroLayout ?? "wide",
+    // Submissions saved before the cover painting existed have no value: automatic.
+    coverArtworkId: a.coverArtworkId ?? null,
     bio: a.bio ?? "",
     profileImage: a.profileImage,
     instagram: a.instagram ?? "",
@@ -67,6 +67,55 @@ interface ProfileFormProps {
   actions?: React.ReactNode;
   /** False for featured artists, whose links are kept private rather than shown on their page. */
   linksArePublic?: boolean;
+  /** The artist's visible artworks, to choose the cover painting from. */
+  coverOptions: CoverOption[];
+}
+
+interface CoverOption {
+  id: string;
+  title: string;
+  image: string | null;
+}
+
+/** Pick the painting shown behind the artist's name, or leave it automatic. */
+function CoverPicker({ options, value, onChange }: { options: CoverOption[]; value: string | null; onChange: (id: string | null) => void }) {
+  // A chosen painting that was later hidden or deleted no longer counts; it shows as automatic.
+  const selected = options.some((o) => o.id === value) ? value : null;
+  if (options.length === 0) {
+    return <p className="text-sm text-muted-foreground">Add an artwork first; you can then pick it here.</p>;
+  }
+  return (
+    <div role="radiogroup" aria-label="Cover painting" className="grid grid-cols-3 gap-2">
+      <button
+        type="button"
+        role="radio"
+        aria-checked={selected === null}
+        onClick={() => onChange(null)}
+        className={cn(
+          "flex aspect-square items-center justify-center rounded-sm border p-2 text-center text-xs",
+          selected === null ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-foreground/40",
+        )}
+      >
+        Automatic
+      </button>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={selected === o.id}
+          title={o.title}
+          onClick={() => onChange(o.id)}
+          className={cn(
+            "relative aspect-square overflow-hidden rounded-sm border bg-secondary",
+            selected === o.id ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-foreground/40",
+          )}
+        >
+          <ArtworkImage src={o.image} alt={o.title} sizes="120px" />
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function ProfileForm({
@@ -79,6 +128,7 @@ export function ProfileForm({
   redirectTo,
   actions,
   linksArePublic = true,
+  coverOptions,
 }: ProfileFormProps) {
   const router = useRouter();
 
@@ -97,7 +147,7 @@ export function ProfileForm({
     defaultValues: toFormValues(profile),
   });
   const techniques = useFieldArray({ control, name: "techniques" });
-  const [profileImage, tagline, heroLayout] = watch(["profileImage", "tagline", "heroLayout"]);
+  const [profileImage, tagline, coverArtworkId] = watch(["profileImage", "tagline", "coverArtworkId"]);
   const taglineLength = tagline?.trim().length ?? 0;
 
   async function onSubmit() {
@@ -229,13 +279,16 @@ export function ProfileForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>Home page layout</CardTitle>
-            <CardDescription>How your name and featured painting are arranged at the top of the home page.</CardDescription>
+            <CardTitle>Cover painting for your page</CardTitle>
+            <CardDescription>
+              Shown large behind your name at the top of your portfolio. Automatic uses your newest featured work.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <HeroLayoutPicker
-              value={heroLayout}
-              onChange={(layout) => setValue("heroLayout", layout, { shouldDirty: true })}
+            <CoverPicker
+              options={coverOptions}
+              value={coverArtworkId ?? null}
+              onChange={(id) => setValue("coverArtworkId", id, { shouldDirty: true })}
             />
           </CardContent>
         </Card>

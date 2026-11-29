@@ -89,6 +89,14 @@ export function createMockDataSource(): DataSource {
         artist.approvedAt ??= new Date().toISOString();
         await persistMockDb(db);
       },
+      async findSlugRedirect(oldSlug) {
+        const db = await getMockDb();
+        const redirect = db.artistSlugRedirects.find((r) => r.oldSlug === oldSlug);
+        return redirect ? (db.artists.find((a) => a.id === redirect.artistId)?.slug ?? null) : null;
+      },
+      async oldSlugs(artistId) {
+        return (await getMockDb()).artistSlugRedirects.filter((r) => r.artistId === artistId).map((r) => r.oldSlug);
+      },
     },
 
     profileReviews: {
@@ -330,11 +338,12 @@ export function createMockDataSource(): DataSource {
         await fs.writeFile(path.join(dir, fileName), bytes);
         return `/artworks/${artistSlug}/profile/${fileName}`;
       },
-      async deleteArtworkImages(artistSlug: string, urls: string[]) {
-        const root = path.join(process.cwd(), "public", "artworks", artistSlug);
+      async deleteArtworkImages(artistSlugs: string[], urls: string[]) {
         for (const url of urls) {
           // Only uploaded files carry the random suffix; bundled seed images (…-main.svg) are left alone.
-          if (!url.startsWith(`/artworks/${artistSlug}/`) || !/-[0-9a-f]{8}\.(webp|jpg|png)$/.test(url)) continue;
+          const slug = artistSlugs.find((s) => url.startsWith(`/artworks/${s}/`));
+          if (!slug || !/-[0-9a-f]{8}\.(webp|jpg|png)$/.test(url)) continue;
+          const root = path.join(process.cwd(), "public", "artworks", slug);
           const file = path.join(process.cwd(), "public", ...url.split("/").filter(Boolean));
           if (!file.startsWith(root + path.sep)) continue;
           await fs.rm(file, { force: true });

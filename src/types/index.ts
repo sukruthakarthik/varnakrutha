@@ -43,9 +43,6 @@ export interface ArtistApplication {
   createdAt: string;
 }
 
-export const HERO_LAYOUTS = ["split", "wide", "overlay"] as const;
-export type HeroLayout = (typeof HERO_LAYOUTS)[number];
-
 export interface ArtistTechnique {
   name: string;
   description: string;
@@ -55,10 +52,13 @@ export interface Artist {
   id: string;
   name: string;
   slug: string;
-  /** Short line under the name on the home page; falls back to the site tagline when null. */
+  /** Short line under the name on their portfolio page. */
   tagline: string | null;
-  /** Home page hero arrangement. */
-  heroLayout: HeroLayout;
+  /**
+   * The painting behind their name at the top of their portfolio, chosen by the artist.
+   * Null (or no longer visible): their newest featured work, else their newest work.
+   */
+  coverArtworkId: string | null;
   bio: string | null;
   profileImage: string | null;
   instagram: string | null;

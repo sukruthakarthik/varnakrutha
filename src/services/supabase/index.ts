@@ -19,7 +19,6 @@ import type {
   Artwork,
   Availability,
   Category,
-  HeroLayout,
   InquiryStatus,
   InquiryWithArtwork,
 } from "@/types";
@@ -29,7 +28,7 @@ interface ArtistRow {
   name: string;
   slug: string;
   tagline: string | null;
-  hero_layout: HeroLayout | null;
+  cover_artwork_id?: string | null;
   bio: string | null;
   profile_image: string | null;
   instagram: string | null;
@@ -130,7 +129,7 @@ const toArtist = (r: ArtistRow): Artist => ({
   name: r.name,
   slug: r.slug,
   tagline: r.tagline,
-  heroLayout: r.hero_layout ?? "wide",
+  coverArtworkId: r.cover_artwork_id ?? null,
   bio: r.bio,
   profileImage: r.profile_image,
   instagram: r.instagram,
@@ -158,7 +157,8 @@ const PROFILE_REVIEW_SELECT = "artist_id, profile, submitted_at, artists(name)";
 const toArtistProfileRow = (input: ArtistProfileInput) => ({
   name: input.name,
   tagline: input.tagline,
-  hero_layout: input.heroLayout,
+  // Older stored submissions don't have it; undefined leaves the column as it is.
+  cover_artwork_id: input.coverArtworkId,
   bio: input.bio,
   profile_image: input.profileImage,
   instagram: input.instagram,
@@ -298,6 +298,21 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
         // RLS filters out rows the user may not update, which surfaces as no row rather than an error.
         if (!data) throw new RepositoryError("Artist not found", "not_found");
         return toArtist(data);
+      },
+      async findSlugRedirect(oldSlug) {
+        const { data, error } = await client
+          .from("artist_slug_redirects")
+          .select("artists(slug)")
+          .eq("old_slug", oldSlug)
+          .maybeSingle<{ artists: { slug: string } | null }>();
+        // Before the migration runs the table doesn't exist; treat that as "no redirect".
+        if (error) return null;
+        return data?.artists?.slug ?? null;
+      },
+      async oldSlugs(artistId) {
+        const { data, error } = await client.from("artist_slug_redirects").select("old_slug").eq("artist_id", artistId);
+        if (error) return [];
+        return ((data ?? []) as { old_slug: string }[]).map((r) => r.old_slug);
       },
       async approve(id) {
         fail(
@@ -570,13 +585,14 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
         if (error) throw new RepositoryError(error.message);
         return bucket.getPublicUrl(objectPath).data.publicUrl;
       },
-      async deleteArtworkImages(artistSlug, urls) {
+      async deleteArtworkImages(artistSlugs, urls) {
         const marker = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
         const paths = urls.flatMap((url) => {
           const at = url.indexOf(marker);
           if (at === -1) return [];
           const objectPath = decodeURIComponent(url.slice(at + marker.length).split("?")[0] ?? "");
-          return objectPath.startsWith(`${artistSlug}/`) && !objectPath.includes("..") ? [objectPath] : [];
+          const inOwnFolder = artistSlugs.some((slug) => objectPath.startsWith(`${slug}/`));
+          return inOwnFolder && !objectPath.includes("..") ? [objectPath] : [];
         });
         if (paths.length === 0) return;
         const { error } = await client.storage.from(STORAGE_BUCKET).remove(paths);

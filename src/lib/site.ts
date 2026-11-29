@@ -15,7 +15,8 @@ export const siteConfig = {
     { href: "/", label: "Home" },
     { href: "/gallery", label: "Gallery" },
     { href: "/artists", label: "Artists" },
-    { href: "/about", label: "About" },
+    // Artists' stories live on their own pages; "About" was the owner's story, now at /artists/<her slug>#story.
+    { href: "/join", label: "For artists" },
     { href: "/contact", label: "Contact" },
   ],
 } as const;

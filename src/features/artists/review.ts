@@ -3,7 +3,7 @@ import type { ArtistProfileInput } from "./schemas";
 const FIELD_LABELS: Record<keyof ArtistProfileInput, string> = {
   name: "Name",
   tagline: "Tagline",
-  heroLayout: "Home page layout",
+  coverArtworkId: "Cover painting",
   bio: "Bio",
   profileImage: "Photo",
   instagram: "Instagram",
@@ -33,6 +33,7 @@ function asText(value: ArtistProfileInput[keyof ArtistProfileInput]): string {
 /** Sections of a submission that differ from the live profile. */
 export function changedProfileFields(live: ArtistProfileInput, submitted: ArtistProfileInput): ProfileChange[] {
   return (Object.keys(FIELD_LABELS) as (keyof ArtistProfileInput)[])
-    .filter((key) => JSON.stringify(live[key]) !== JSON.stringify(submitted[key]))
+    // `?? null`: submissions saved before a field existed (e.g. the cover painting) don't have it.
+    .filter((key) => JSON.stringify(live[key] ?? null) !== JSON.stringify(submitted[key] ?? null))
     .map((key) => ({ label: FIELD_LABELS[key], live: asText(live[key]) }));
 }

@@ -5,6 +5,8 @@ export const CATEGORIES = [
   "watercolor",
   "acrylic",
   "sketches",
+  "digital",
+  "abstract",
   "other",
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -78,6 +80,23 @@ export interface ArtworkImage {
   displayOrder: number;
 }
 
+/** Age ranges a Lab member can tick for their children (no other details about children are kept). */
+export const CHILD_AGE_RANGES = ["under-5", "5-7", "8-10", "11-13", "14+"] as const;
+export type ChildAgeRange = (typeof CHILD_AGE_RANGES)[number];
+
+/** A parent who joined the shared Lab (/lab). */
+export interface LabMember {
+  id: string;
+  /** Supabase login id; in mock mode, the same as `id`. */
+  userId: string;
+  name: string;
+  email: string;
+  childAgeRanges: ChildAgeRange[];
+  city: string | null;
+  createdAt: string;
+  lastSeenAt: string | null;
+}
+
 export interface Artwork {
   id: string;
   artistId: string;
@@ -100,6 +119,8 @@ export interface Artwork {
   coverImage: string | null;
   images: ArtworkImage[];
   createdAt: string;
+  /** Set while the artwork is in Deleted items: hidden from the site, restorable until the bin is emptied. */
+  deletedAt?: string | null;
 }
 
 export interface Inquiry {

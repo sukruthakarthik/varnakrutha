@@ -3,7 +3,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { seedArtists, seedArtworks } from "@/data/seed";
 import type { ArtistProfileInput } from "@/features/artists/schemas";
-import type { Artist, ArtistApplication, Artwork, BlockedEmail, Inquiry, Order, OrderEvent } from "@/types";
+import type { Artist, ArtistApplication, Artwork, BlockedEmail, Inquiry, LabMember, Order, OrderEvent } from "@/types";
 
 /** A local stand-in for a Supabase login, created when an application is accepted. */
 export interface MockAccount {
@@ -26,6 +26,8 @@ export interface MockDb {
   orderEvents: OrderEvent[];
   /** Razorpay webhook event ids already handled. */
   webhookEvents: string[];
+  /** Parents who joined the shared Lab (/lab). */
+  labMembers: LabMember[];
 }
 
 const DB_DIR = path.join(process.cwd(), ".data");
@@ -64,9 +66,10 @@ async function load(): Promise<MockDb> {
     db.orders ??= [];
     db.orderEvents ??= [];
     db.webhookEvents ??= [];
+    db.labMembers ??= [];
     return db;
   } catch {
-    return structuredClone({ artists: seedArtists, artworks: seedArtworks, inquiries: [], profileReviews: [], applications: [], accounts: [], blockedEmails: [], orders: [], orderEvents: [], webhookEvents: [] });
+    return structuredClone({ artists: seedArtists, artworks: seedArtworks, inquiries: [], profileReviews: [], applications: [], accounts: [], blockedEmails: [], orders: [], orderEvents: [], webhookEvents: [], labMembers: [] });
   }
 }
 

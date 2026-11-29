@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   openGraph: { ...defaultOpenGraph, url: "/privacy", title: `Privacy Policy | ${siteConfig.name}` },
 };
 
-const LAST_UPDATED = "29 October 2026";
+const LAST_UPDATED = "30 November 2026";
 
 export default async function PrivacyPage() {
   const artist = await getCurrentArtist();
@@ -58,6 +58,13 @@ export default async function PrivacyPage() {
             details: online payments are handled by our payment provider.
           </p>
           <p className="mt-3">
+            When a parent or guardian joins the Lab (our learning resources for children), we collect their name,
+            email address, the age ranges of their children they choose to tick, their city if they give it, when
+            they joined and when they last visited. We do not collect any details about children, and children
+            do not have their own accounts. Signing in sets a cookie that keeps you signed in; it is not used for
+            tracking.
+          </p>
+          <p className="mt-3">
             We do not use advertising or tracking cookies. Browsing the gallery does not require you to share
             any personal details.
           </p>
@@ -68,7 +75,7 @@ export default async function PrivacyPage() {
           <p>
             Only to reply to your message and, if you go ahead, to arrange a purchase, commission or
             delivery. When you buy a featured artist&apos;s painting, we share your name, contact details and
-            delivery address with that artist after your payment, so they can deliver it. Artist applications are used only to review the application and reply to the artist. We do not sell your details, share them for marketing, or add you to a mailing list.
+            delivery address with that artist after your payment, so they can deliver it. Artist applications are used only to review the application and reply to the artist. Lab details are used only to run the Lab, send you sign-in links, and see who uses it so we can decide what to add. We do not sell your details, share them for marketing, or add you to a mailing list.
           </p>
         </section>
 
@@ -85,7 +92,9 @@ export default async function PrivacyPage() {
           <p>
             We keep your message only as long as needed to respond and to keep records of any sale, and then
             delete it. Order and payment records are kept for as long as tax law requires (typically eight
-            years). Artist applications that are not accepted are deleted once they have been answered.
+            years). Artist applications that are not accepted are deleted once they have been answered. Lab details
+            are kept while you are a member; choose &ldquo;Leave the Lab&rdquo; on the Lab page to delete them at
+            any time.
           </p>
           <p>
             Messages and applications we identify as spam or abuse are kept for up to 12 months, and the email

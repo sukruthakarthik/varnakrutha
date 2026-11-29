@@ -1,12 +1,14 @@
+import Link from "next/link";
 import { LabManager } from "@/features/lab/components/lab-manager";
 import { requirePlatformAdminPage } from "@/lib/auth";
 import { isSupabase } from "@/lib/env";
+import { absoluteUrl } from "@/lib/site";
 import { listLabFiles, type LabFile } from "@/services/lab";
 
 export const metadata = { title: "Lab" };
 export const dynamic = "force-dynamic";
 
-/** Private study resources, visible only to admins (artists get a 404). */
+/** Manage Lab resources; admins only (artists get a 404). Parents open them at /lab. */
 export default async function LabPage() {
   await requirePlatformAdminPage();
   let files: LabFile[] = [];
@@ -22,7 +24,15 @@ export default async function LabPage() {
       <div>
         <h1 className="text-4xl">Lab</h1>
         <p className="text-sm text-muted-foreground">
-          Private study resources. Only admins can see these files; they&apos;re never shown on the website.
+          Study resources, not shown on the public website. Parents join at{" "}
+          <a href={absoluteUrl("/lab")} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+            {absoluteUrl("/lab")}
+          </a>{" "}
+          with their email and can open them (not upload or delete). See who joined in{" "}
+          <Link href="/admin/lab/members" className="text-primary hover:underline">
+            Lab members
+          </Link>
+          .
         </p>
       </div>
       {loadError && (

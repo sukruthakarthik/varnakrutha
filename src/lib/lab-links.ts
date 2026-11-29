@@ -7,7 +7,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const LIFETIME_SECONDS = 2 * 60 * 60;
 
-function secret(): string {
+export function secret(): string {
   const value = process.env.LAB_LINK_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.ADMIN_SESSION_SECRET;
   if (!value || value.length < 32) {
     throw new Error("Set LAB_LINK_SECRET (32+ random characters) to open Lab files.");

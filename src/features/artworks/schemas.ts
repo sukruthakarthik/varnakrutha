@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ARTWORK_IMAGES } from "@/lib/constants";
 import { AVAILABILITY, CATEGORIES } from "@/types";
 
 const optionalText = (max: number) =>
@@ -41,7 +42,7 @@ export const artworkInputSchema = z.object({
   availability: z.enum(AVAILABILITY),
   featured: z.boolean(),
   coverImage: z.string().trim().max(1000).nullable(),
-  images: z.array(z.string().trim().min(1).max(1000)).max(20),
+  images: z.array(z.string().trim().min(1).max(1000)).max(MAX_ARTWORK_IMAGES, `Up to ${MAX_ARTWORK_IMAGES} photos per artwork`),
 });
 
 export type ArtworkInput = z.output<typeof artworkInputSchema>;

@@ -21,6 +21,8 @@ export interface ArtworkFilters {
   availability?: Availability;
   featured?: boolean;
   limit?: number;
+  /** true lists only artworks in Deleted items; otherwise they're left out. */
+  inBin?: boolean;
 }
 
 export interface ArtistRepository {
@@ -49,12 +51,20 @@ export interface ProfileReviewRepository {
 }
 
 export interface ArtworkRepository {
+  /** Leaves out artworks in Deleted items unless `inBin` is set. */
   list(filters?: ArtworkFilters): Promise<Artwork[]>;
+  /** Public lookup: artworks in Deleted items are not found. */
   getBySlug(slug: string, artistId?: string): Promise<Artwork | null>;
+  /** Also returns artworks in Deleted items (check `deletedAt`), so they can be restored. */
   getById(id: string): Promise<Artwork | null>;
   create(artistId: string, input: ArtworkInput): Promise<Artwork>;
   update(id: string, input: ArtworkInput): Promise<Artwork>;
   setAvailability(id: string, availability: Availability): Promise<void>;
+  /** Moves the artwork to Deleted items. */
+  moveToBin(id: string): Promise<void>;
+  /** Takes the artwork out of Deleted items. */
+  restore(id: string): Promise<void>;
+  /** Permanently deletes the artwork's record. Its stored photos must be deleted separately. */
   delete(id: string): Promise<void>;
 }
 
@@ -105,6 +115,11 @@ export interface StorageService {
   uploadArtworkImage(params: UploadImageParams): Promise<string>;
   /** Stored under <artist-slug>/profile/; returns a publicly accessible URL. */
   uploadProfileImage(params: UploadProfileImageParams): Promise<string>;
+  /**
+   * Deletes stored artwork images by the URLs uploadArtworkImage returned.
+   * URLs outside this artist's folder (e.g. bundled seed images) are ignored. Missing files are not an error.
+   */
+  deleteArtworkImages(artistSlug: string, urls: string[]): Promise<void>;
 }
 
 export interface DataSource {

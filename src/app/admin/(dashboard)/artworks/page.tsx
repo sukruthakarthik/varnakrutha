@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ArtworkTable } from "@/features/admin/components/artwork-table";
 import { requireAdminPage } from "@/lib/auth";
@@ -17,11 +17,18 @@ export default async function AdminArtworksPage() {
           <h1 className="text-4xl">Artworks</h1>
           <p className="text-sm text-muted-foreground">Add, edit and update availability of your works.</p>
         </div>
-        <Button asChild>
-          <Link href="/admin/artworks/new">
-            <Plus aria-hidden /> Add artwork
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link href="/admin/artworks/bin">
+              <Trash2 aria-hidden /> Deleted items
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/admin/artworks/new">
+              <Plus aria-hidden /> Add artwork
+            </Link>
+          </Button>
+        </div>
       </div>
       <ArtworkTable initialData={artworks} />
     </div>

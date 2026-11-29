@@ -80,6 +80,10 @@ Accepting an application at `/admin/applications` creates the artist and emails 
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/admin/set-password`
 3. **Authentication → Emails → Reset password**: replace the link with
    `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/admin/set-password`
+   - **Authentication → Emails → Magic Link** (Lab sign-in for parents): replace the link with
+     `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink&next=/lab`
+     and reword it for parents, e.g. subject "Your Varnakrutha Lab sign-in link", body "Click to open the Lab. The link works once and expires in an hour."
+   - Leave **Authentication → Providers → Email → Allow new users to sign up** off. The site creates Lab logins itself.
 
 4. **Send through your own email account.** Supabase's built-in email service is only for testing: it sends about two emails an hour and only to members of your Supabase team, so applicants never receive it. Under **Authentication → Emails → SMTP Settings**, turn on **custom SMTP**:
 
@@ -93,7 +97,7 @@ Accepting an application at `/admin/applications` creates the artist and emails 
 
 5. **If an artist says the email never came:** Admin → Applications → their accepted application → **Send set-password email**. It sends the Reset password email from step 3; the link expires after an hour (Authentication → Providers → Email → OTP expiry). They can also use **Forgot your password?** on the sign-in page themselves. To debug delivery from the live site, use **Admin → Test**: it sends what Accept would send and shows the answer from Supabase.
 
-   Gmail allows about 500 emails a day. Only accepting an artist and password resets send email; applications don't.
+   Gmail allows about 500 emails a day. Accepting an artist, password resets and Lab sign-in links send email; applications don't.
 
 **Roles.** Admins are users listed in `platform_admins`. They review profiles, accept applications and read every inquiry. Artists are users linked to one artist in `artist_admins`. They manage only their own artworks and submit their profile for review. Guests don't sign in; they see approved artists' work only. Your own account from step 1.5 is already an admin, through the `20261008030000_profile_review.sql` migration.
 

@@ -188,10 +188,23 @@ To remove spam applications, enquiries or artist accounts safely, see [MODERATIO
 
 The plan for online payments, commission splits and their corner cases is in [PAYMENTS.md](PAYMENTS.md). Payments are built but switched off; to turn them on, follow [PAYMENTS-LATER.md](PAYMENTS-LATER.md).
 
-**Lab (Admin → Lab):** a private area, visible only to admins, for personal study resources. Files are stored in the private Supabase bucket `lab` (created by `supabase/migrations/20261103000000_lab_storage.sql`), grouped into folders by subject. Artists and visitors can't see it.
+**Lab (Admin → Lab):** a private area for personal study resources, managed by admins and optionally shared read-only with parents (see below). Files are stored in the private Supabase bucket `lab` (created by `supabase/migrations/20261103000000_lab_storage.sql`), grouped into folders by subject. Artists and visitors can't see it.
 - **Interactive HTML pages** work: upload the `.html` file together with any CSS, script or image files it uses (select them all at once), and **Open** runs it. Single-file pages (everything inside the `.html`) are simplest.
 - **Open** gives a private link valid for 2 hours that covers that subject folder, so the page's own files load. The link works without signing in, so don't share it.
 - **Pages run sealed off from the site** (sandboxed), so they can't read the admin session, but also can't save progress in the browser (localStorage).
 - **Re-uploading** a file with the same name replaces it.
 - **Uploads through the admin** are limited to 4 MB per batch; upload bigger files (up to 50 MB) in Supabase → Storage → `lab`. Keep a page's files in one folder, with no sub-folders.
 - **Local mock mode** saves files in `.data/lab`.
+
+**Lab for parents (`/lab`):** parents join with their email and open the resources. Each parent has their own sign-in, so you can see who joined.
+- **Setup:** run `supabase/migrations/20261130000000_lab_members.sql` and set the **Magic Link** email template (DEPLOYMENT.md, section 1.7). Then share the link `https://<your-site>/lab`.
+- **Joining:** anyone can join, instantly. The form asks for the parent's name, email, their child's age ranges (optional) and city (optional), and a tick to confirm they're a parent or guardian, 18 or over. Children use a parent's sign-in; nothing about children is stored.
+- **Signing in:** no password. Parents type their email and click the link they're sent; it works once and expires in about an hour. They stay signed in on that device for weeks. Joining with an email that already joined just sends a new link and doesn't change the details.
+- **What parents can do:** see the files by subject and **Open** them. They can't upload, delete, or reach the admin. Supporting files of a page (CSS, scripts, fonts) are hidden from the list but still load.
+- **Admin → Lab members** lists each parent with their child's age ranges, city, join date and last visit (saved at most once an hour), and how many visited in the last 7 days.
+  - **Remove** ends their access straight away and deletes their details (and their login, unless it's also an artist or admin login). They can join again.
+  - **Block** does the same and adds the email to the block list, so they can't rejoin. Unblock as in [MODERATION.md](MODERATION.md).
+- **Parents can leave** with "Leave the Lab and delete my details" at the bottom of the Lab page.
+- Limits per connection: 3 joins an hour, and 5 sign-in emails every 15 minutes. The sign-in form never says whether an email has joined.
+- Admins can open `/lab` too, to see what parents see.
+- **Local mock mode** sends no emails: joining or entering a member's email signs you in straight away.

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { uploadArtworkImage } from "@/features/artworks/actions";
 import { ArtworkImage } from "@/features/artworks/components/artwork-image";
+import { MAX_ARTWORK_IMAGES } from "@/lib/constants";
 import { DEFAULT_COMPRESSION, compressImage } from "@/lib/image-compression";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
@@ -31,7 +32,16 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
       return;
     }
 
-    const list = Array.from(files);
+    const room = MAX_ARTWORK_IMAGES - images.length;
+    if (room <= 0) {
+      toast.error(`An artwork can have up to ${MAX_ARTWORK_IMAGES} photos. Remove one to add another.`);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+    const list = Array.from(files).slice(0, room);
+    if (files.length > room) {
+      toast.warning(`Only the first ${room} photo${room > 1 ? "s" : ""} will be added (limit ${MAX_ARTWORK_IMAGES}).`);
+    }
     let next = [...images];
     let nextCover = cover;
     let uploaded = 0;
@@ -134,10 +144,11 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
       />
       <Button type="button" variant="outline" onClick={() => inputRef.current?.click()} disabled={busy}>
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />}
-        {status ?? "Upload images"}
+        {status ?? "Upload photos"}
       </Button>
       <p className="text-xs text-muted-foreground">
-        Upload photos straight from your phone or camera. They are resized to {DEFAULT_COMPRESSION.maxDimension}px and
+        You can select several photos at once (up to {MAX_ARTWORK_IMAGES}): the full piece, close-ups of details or texture, and the
+        work framed or on a wall. Use the arrows to reorder them. Upload straight from your phone or camera. They are resized to {DEFAULT_COMPRESSION.maxDimension}px and
         compressed automatically, and location data is removed. The starred image is used as the cover.
       </p>
     </div>

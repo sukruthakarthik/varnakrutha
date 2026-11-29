@@ -9,7 +9,10 @@ const PUBLIC_PATHS = new Set([LOGIN_PATH, "/admin/forgot-password"]);
 // First line of defence only — every admin page and action re-checks authorisation server-side.
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isPublic = PUBLIC_PATHS.has(pathname);
+  // The Lab (/lab) checks membership itself and shows its own sign-in, so it is never redirected here.
+  // Middleware runs there only to keep Supabase sessions fresh.
+  const isLab = pathname === "/lab" || pathname.startsWith("/lab/");
+  const isPublic = isLab || PUBLIC_PATHS.has(pathname);
 
   if (process.env.NEXT_PUBLIC_DATA_SOURCE !== "supabase") {
     const authed = Boolean(await verifySessionToken(request.cookies.get(ADMIN_COOKIE)?.value));
@@ -41,5 +44,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/lab", "/lab/:path*"],
 };

@@ -43,7 +43,7 @@ export async function GET(_request: NextRequest, { params }: Params) {
   };
   const key = path.map(safeDecode).join("/");
   if (!isLabPath(key) || !verifyLabToken(token, labFolderOf(key))) {
-    return NextResponse.json({ error: "This link has expired. Open the file again from Admin → Lab." }, { status: 404 });
+    return NextResponse.json({ error: "This link has expired. Open the file again from the Lab." }, { status: 404 });
   }
 
   const bytes = await readLabFile(key);

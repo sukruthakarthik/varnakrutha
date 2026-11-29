@@ -77,6 +77,7 @@ interface ArtworkRow {
   featured: boolean;
   cover_image: string | null;
   created_at: string;
+  deleted_at?: string | null;
   artwork_images?: ArtworkImageRow[];
 }
 
@@ -194,6 +195,7 @@ const toArtwork = (r: ArtworkRow): Artwork => ({
     }))
     .sort((a, b) => a.displayOrder - b.displayOrder),
   createdAt: r.created_at,
+  deletedAt: r.deleted_at ?? null,
 });
 
 const toApplication = (r: ApplicationRow): ArtistApplication => ({
@@ -344,13 +346,14 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
         if (filters.category) query = query.eq("category", filters.category);
         if (filters.availability) query = query.eq("availability", filters.availability);
         if (filters.featured !== undefined) query = query.eq("featured", filters.featured);
+        query = filters.inBin ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
         if (filters.limit) query = query.limit(filters.limit);
         const { data, error } = await query;
         fail(error);
         return ((data ?? []) as ArtworkRow[]).map(toArtwork);
       },
       async getBySlug(slug, artistId) {
-        let query = client.from("artworks").select(ARTWORK_SELECT).eq("slug", slug);
+        let query = client.from("artworks").select(ARTWORK_SELECT).eq("slug", slug).is("deleted_at", null);
         if (artistId) query = query.eq("artist_id", artistId);
         const { data, error } = await query.limit(1).maybeSingle<ArtworkRow>();
         fail(error);
@@ -383,6 +386,12 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
       },
       async setAvailability(id, availability) {
         fail((await client.from("artworks").update({ availability }).eq("id", id)).error);
+      },
+      async moveToBin(id) {
+        fail((await client.from("artworks").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error);
+      },
+      async restore(id) {
+        fail((await client.from("artworks").update({ deleted_at: null }).eq("id", id)).error);
       },
       async delete(id) {
         fail((await client.from("artworks").delete().eq("id", id)).error);
@@ -547,6 +556,18 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
         });
         if (error) throw new RepositoryError(error.message);
         return bucket.getPublicUrl(objectPath).data.publicUrl;
+      },
+      async deleteArtworkImages(artistSlug, urls) {
+        const marker = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
+        const paths = urls.flatMap((url) => {
+          const at = url.indexOf(marker);
+          if (at === -1) return [];
+          const objectPath = decodeURIComponent(url.slice(at + marker.length).split("?")[0] ?? "");
+          return objectPath.startsWith(`${artistSlug}/`) && !objectPath.includes("..") ? [objectPath] : [];
+        });
+        if (paths.length === 0) return;
+        const { error } = await client.storage.from(STORAGE_BUCKET).remove(paths);
+        if (error) throw new RepositoryError(error.message);
       },
     },
   };

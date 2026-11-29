@@ -4,7 +4,8 @@ import path from "path";
 import { isSupabase } from "@/lib/env";
 import { RepositoryError } from "@/services/types";
 
-// Admin-only study resources (Admin → Lab). Callers must check the user is a platform admin first.
+// Study resources (Admin → Lab). Uploading and deleting: platform admins only. Listing and opening: platform
+// admins and parents signed in to the shared Lab (/lab, see lib/lab-access). Callers must check first.
 // Supabase: the private "lab" bucket (RLS also limits it to platform admins). Mock: .data/lab, git-ignored.
 
 const BUCKET = "lab";
@@ -70,6 +71,10 @@ async function supabaseBucket() {
   return (await createServerSupabaseClient()).storage.from(BUCKET);
 }
 
+/**
+ * Callers must check access first: a platform admin, or a parent signed in to the shared Lab (/lab).
+ * Shared-Lab parents have no Supabase login, so Supabase is listed with the server-only service-role client.
+ */
 export async function listLabFiles(): Promise<LabFile[]> {
   if (!isSupabase) {
     const files: LabFile[] = [];
@@ -83,7 +88,8 @@ export async function listLabFiles(): Promise<LabFile[]> {
     return files;
   }
 
-  const bucket = await supabaseBucket();
+  const { createAdminSupabaseClient } = await import("@/lib/supabase/admin");
+  const bucket = createAdminSupabaseClient().storage.from(BUCKET);
   const { data: top, error } = await bucket.list("", { limit: 1000, sortBy: { column: "name", order: "asc" } });
   if (error) throw new RepositoryError(error.message);
   const files: LabFile[] = [];

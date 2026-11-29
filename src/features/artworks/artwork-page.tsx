@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { getPublicDataSource } from "@/services";
 import { getCheckoutQuote } from "@/services/orders";
 import type { Artist, Artwork } from "@/types";
-import { formatDimensions, formatPrice, truncate } from "@/utils/format";
+import { cmToInches, formatDimensions, formatPrice, truncate } from "@/utils/format";
 import { ArtworkCard } from "./components/artwork-card";
 import { ArtworkImage } from "./components/artwork-image";
 import { ArtworkImageGallery } from "./components/artwork-image-gallery";
@@ -89,8 +89,8 @@ export async function ArtworkDetail({ artist, artwork }: { artist: Artist; artwo
     artform: "Painting",
     artMedium: artwork.medium ?? undefined,
     dateCreated: artwork.year?.toString(),
-    width: artwork.width ? { "@type": "Distance", name: `${artwork.width} cm` } : undefined,
-    height: artwork.height ? { "@type": "Distance", name: `${artwork.height} cm` } : undefined,
+    width: artwork.width ? { "@type": "Distance", name: `${cmToInches(artwork.width)} in` } : undefined,
+    height: artwork.height ? { "@type": "Distance", name: `${cmToInches(artwork.height)} in` } : undefined,
     creator: { "@type": "Person", name: artist.name },
     offers:
       artwork.price && artwork.availability !== "sold"

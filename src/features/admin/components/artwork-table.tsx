@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/input";
-import { deleteArtwork, setArtworkAvailability } from "@/features/artworks/actions";
+import { deleteArtwork, restoreArtwork, setArtworkAvailability } from "@/features/artworks/actions";
 import { ArtworkImage } from "@/features/artworks/components/artwork-image";
 import { AVAILABILITY_META, CATEGORY_META } from "@/lib/constants";
 import { AVAILABILITY, type Artwork, type Availability } from "@/types";
@@ -46,7 +46,19 @@ export function ArtworkTable({ initialData }: { initialData: Artwork[] }) {
       toast.error(res.error);
       return;
     }
-    toast.success(`Deleted “${artwork.title}”`);
+    toast.success(`Moved “${artwork.title}” to Deleted items`, {
+      action: { label: "Undo", onClick: () => void handleUndo(artwork) },
+    });
+    await queryClient.invalidateQueries({ queryKey: adminKeys.artworks });
+  }
+
+  async function handleUndo(artwork: Artwork) {
+    const res = await restoreArtwork(artwork.id);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(`Restored “${artwork.title}”`);
     await queryClient.invalidateQueries({ queryKey: adminKeys.artworks });
   }
 
@@ -122,7 +134,7 @@ export function ArtworkTable({ initialData }: { initialData: Artwork[] }) {
                   </Button>
                   <ConfirmDialog
                     title="Delete artwork?"
-                    description={`“${a.title}” will be permanently removed from the gallery. Related inquiries are kept.`}
+                    description={`“${a.title}” will be taken off the site and moved to Deleted items, with its photos. You can restore it from there until the bin is emptied.`}
                     onConfirm={() => handleDelete(a)}
                     trigger={
                       <Button variant="ghost" size="icon" aria-label={`Delete ${a.title}`} className="text-destructive hover:text-destructive">

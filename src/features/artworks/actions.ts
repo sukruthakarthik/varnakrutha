@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, type ActionResult } from "@/lib/action-result";
-import { requireAdminAction } from "@/lib/auth";
+import { requireAdminAction, type AdminContext } from "@/lib/auth";
+import { BIN_RETENTION_DAYS, MAX_ARTWORK_IMAGES } from "@/lib/constants";
 import { artworkHasOpenOrder } from "@/services/orders";
+import { RepositoryError } from "@/services/types";
 import { AVAILABILITY, CATEGORIES, type Artwork, type Availability } from "@/types";
 import { artworkInputSchema, type ArtworkFormValues } from "./schemas";
 
@@ -18,11 +20,31 @@ function revalidatePublic() {
 const OPEN_ORDER_MESSAGE =
   "This painting has an open order (someone is paying or it's awaiting delivery). Wait until it's completed or cancelled.";
 
-async function assertOwnership(id: string) {
+async function assertOwnership(id: string, { allowBinned = false } = {}) {
   const admin = await requireAdminAction();
   const artwork = await admin.dataSource.artworks.getById(idSchema.parse(id));
   if (!artwork || artwork.artistId !== admin.artist.id) throw new Error("Artwork not found");
+  if (artwork.deletedAt && !allowBinned) {
+    throw new RepositoryError("This artwork is in Deleted items. Restore it first.", "invalid");
+  }
   return { admin, artwork };
+}
+
+/** Every stored file an artwork points at: its photos and its cover. */
+function artworkFiles(artwork: Pick<Artwork, "images" | "coverImage">): string[] {
+  const urls = artwork.images.map((i) => i.imageUrl);
+  if (artwork.coverImage) urls.push(artwork.coverImage);
+  return [...new Set(urls)];
+}
+
+/** Best effort: the artwork no longer uses these files, so a failure only leaves them behind in storage. */
+async function deleteFiles(admin: AdminContext, urls: string[]) {
+  if (urls.length === 0) return;
+  try {
+    await admin.dataSource.storage.deleteArtworkImages(admin.artist.slug, urls);
+  } catch (error) {
+    console.error("Couldn't delete artwork images from storage", error);
+  }
 }
 
 export async function listAdminArtworks(): Promise<Artwork[]> {
@@ -50,7 +72,7 @@ export async function updateArtwork(
   values: ArtworkFormValues,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { admin } = await assertOwnership(id);
+    const { admin, artwork } = await assertOwnership(id);
     // The order's amounts were fixed at checkout; changing price or details mid-sale would confuse the buyer.
     if (await artworkHasOpenOrder(id)) return { ok: false, error: OPEN_ORDER_MESSAGE };
     const parsed = artworkInputSchema.safeParse(values);
@@ -59,6 +81,9 @@ export async function updateArtwork(
     }
     await admin.dataSource.artworks.update(id, parsed.data);
     revalidatePublic();
+    // Photos removed in the form are deleted from storage once the change is saved.
+    const kept = new Set([...parsed.data.images, ...(parsed.data.coverImage ? [parsed.data.coverImage] : [])]);
+    await deleteFiles(admin, artworkFiles(artwork).filter((url) => !kept.has(url)));
     return { ok: true, data: { id } };
   } catch (error) {
     return actionError(error);
@@ -80,13 +105,122 @@ export async function setArtworkAvailability(
   }
 }
 
+/** Moves the artwork to Deleted items: hidden from the site, restorable until the bin is emptied. */
 export async function deleteArtwork(id: string): Promise<ActionResult> {
   try {
     const { admin } = await assertOwnership(id);
     if (await artworkHasOpenOrder(id)) return { ok: false, error: OPEN_ORDER_MESSAGE };
-    await admin.dataSource.artworks.delete(id);
+    await admin.dataSource.artworks.moveToBin(id);
     revalidatePublic();
     return { ok: true, data: undefined };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function listBinnedArtworks(): Promise<Artwork[]> {
+  const admin = await requireAdminAction();
+  return admin.dataSource.artworks.list({ artistId: admin.artist.id, inBin: true });
+}
+
+export async function restoreArtwork(id: string): Promise<ActionResult> {
+  try {
+    const { admin, artwork } = await assertOwnership(id, { allowBinned: true });
+    if (!artwork.deletedAt) return { ok: true, data: undefined };
+    await admin.dataSource.artworks.restore(id);
+    revalidatePublic();
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+async function deleteForever(admin: AdminContext, artwork: Artwork) {
+  await admin.dataSource.artworks.delete(artwork.id);
+  await deleteFiles(admin, artworkFiles(artwork));
+}
+
+/** Permanently deletes one artwork from Deleted items, with its photos. */
+export async function deleteArtworkForever(id: string): Promise<ActionResult> {
+  try {
+    const { admin, artwork } = await assertOwnership(id, { allowBinned: true });
+    if (!artwork.deletedAt) return { ok: false, error: "Move the artwork to Deleted items first." };
+    if (await artworkHasOpenOrder(id)) return { ok: false, error: OPEN_ORDER_MESSAGE };
+    await deleteForever(admin, artwork);
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+/**
+ * Permanently deletes artworks in Deleted items, with their photos:
+ * "old" = only those deleted more than BIN_RETENTION_DAYS ago (Clean up), "all" = everything (Empty bin).
+ */
+export async function emptyBin(scope: "old" | "all"): Promise<ActionResult<{ deleted: number }>> {
+  try {
+    const admin = await requireAdminAction();
+    const all = z.enum(["old", "all"]).parse(scope) === "all";
+    const cutoff = Date.now() - BIN_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    const binned = await admin.dataSource.artworks.list({ artistId: admin.artist.id, inBin: true });
+    const targets = binned.filter((a) => all || new Date(a.deletedAt ?? 0).getTime() < cutoff);
+    let deleted = 0;
+    for (const artwork of targets) {
+      if (await artworkHasOpenOrder(artwork.id)) continue;
+      await deleteForever(admin, artwork);
+      deleted += 1;
+    }
+    return { ok: true, data: { deleted } };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+const replacementsSchema = z
+  .array(z.object({ from: z.string().min(1).max(1000), to: z.string().min(1).max(1000) }))
+  .min(1)
+  .max(MAX_ARTWORK_IMAGES);
+
+/**
+ * Points an artwork at new copies of its photos (e.g. smaller versions made by the shrink tool),
+ * keeping their order and cover, then deletes the old files from storage.
+ */
+export async function replaceArtworkImages(
+  id: string,
+  replacements: { from: string; to: string }[],
+): Promise<ActionResult<{ replaced: number }>> {
+  try {
+    const { admin, artwork } = await assertOwnership(id);
+    if (await artworkHasOpenOrder(id)) return { ok: false, error: OPEN_ORDER_MESSAGE };
+    const swaps = new Map(replacementsSchema.parse(replacements).map((r) => [r.from, r.to]));
+    const current = artwork.images.map((i) => i.imageUrl);
+    for (const [from, to] of swaps) {
+      if (!current.includes(from)) return { ok: false, error: "This artwork's photos changed. Reload and try again." };
+      if (!to.includes(`/${admin.artist.slug}/`)) return { ok: false, error: "Invalid replacement photo" };
+    }
+
+    const swap = (url: string) => swaps.get(url) ?? url;
+    await admin.dataSource.artworks.update(id, {
+      title: artwork.title,
+      slug: artwork.slug,
+      description: artwork.description,
+      story: artwork.story,
+      year: artwork.year,
+      medium: artwork.medium,
+      category: artwork.category,
+      width: artwork.width,
+      height: artwork.height,
+      price: artwork.price,
+      shippingFee: artwork.shippingFee,
+      availability: artwork.availability,
+      featured: artwork.featured,
+      coverImage: artwork.coverImage ? swap(artwork.coverImage) : null,
+      images: current.map(swap),
+    });
+    revalidatePublic();
+
+    await deleteFiles(admin, [...swaps.keys()]);
+    return { ok: true, data: { replaced: swaps.size } };
   } catch (error) {
     return actionError(error);
   }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { z } from "zod";
 import { ArtworkForm } from "@/features/admin/components/artwork-form";
@@ -17,6 +17,8 @@ export default async function EditArtworkPage({ params }: Props) {
   const { artist, dataSource } = await requireAdminPage();
   const artwork = await dataSource.artworks.getById(id);
   if (!artwork || artwork.artistId !== artist.id) notFound();
+  // Binned artworks are restored from Deleted items before they can be edited.
+  if (artwork.deletedAt) redirect("/admin/artworks/bin");
 
   return (
     <div className="space-y-8">

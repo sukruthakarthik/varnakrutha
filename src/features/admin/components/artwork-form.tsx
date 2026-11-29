@@ -16,7 +16,7 @@ import { artworkInputSchema, type ArtworkFormValues, type ArtworkInput } from "@
 import { AVAILABILITY_META, CATEGORY_META } from "@/lib/constants";
 import { artworkPath } from "@/lib/site";
 import { AVAILABILITY, CATEGORIES, type Artwork } from "@/types";
-import { slugify } from "@/utils/format";
+import { cmToInches, inchesToCm, slugify } from "@/utils/format";
 import { adminKeys } from "../hooks";
 import { Field } from "./form-field";
 import { ImageManager } from "./image-manager";
@@ -30,8 +30,9 @@ function toFormValues(a?: Artwork): ArtworkFormValues {
     year: a?.year ?? new Date().getFullYear(),
     medium: a?.medium ?? "",
     category: a?.category ?? "heritage",
-    width: a?.width ?? null,
-    height: a?.height ?? null,
+    // Stored in cm; the form shows inches.
+    width: cmToInches(a?.width ?? null),
+    height: cmToInches(a?.height ?? null),
     price: a?.price ?? null,
     shippingFee: a?.shippingFee ?? null,
     availability: a?.availability ?? "available",
@@ -60,7 +61,19 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
     defaultValues: toFormValues(artwork),
   });
 
-  const [images, coverImage, category, slug] = watch(["images", "coverImage", "category", "slug"]);
+  const [images, coverImage, category, slug, widthIn, heightIn] = watch([
+    "images",
+    "coverImage",
+    "category",
+    "slug",
+    "width",
+    "height",
+  ]);
+  // Shown under the size boxes, so a typo (or a size typed in cm by mistake) stands out before saving.
+  const sizeCheck =
+    typeof widthIn === "number" && typeof heightIn === "number" && widthIn > 0 && heightIn > 0
+      ? `Saved as ${Math.round(inchesToCm(widthIn)! * 10) / 10} × ${Math.round(inchesToCm(heightIn)! * 10) / 10} cm`
+      : null;
   const titleField = register("title", {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       if (!slugTouched) setValue("slug", slugify(e.target.value), { shouldValidate: true });
@@ -68,7 +81,8 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
   });
 
   async function onSubmit() {
-    const values = getValues();
+    const entered = getValues();
+    const values = { ...entered, width: inchesToCm(entered.width ?? null), height: inchesToCm(entered.height ?? null) };
     const res = artwork ? await updateArtwork(artwork.id, values) : await createArtwork(values);
     if (!res.ok) {
       toast.error(res.error);
@@ -77,7 +91,7 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
       }
       return;
     }
-    toast.success(artwork ? "Artwork updated" : "Artwork created");
+    toast.success(artwork ? "Artwork updated" : "Artwork added");
     await queryClient.invalidateQueries({ queryKey: adminKeys.artworks });
     router.push("/admin/artworks");
     router.refresh();
@@ -120,17 +134,36 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
             <Field id="shippingFee" label="Shipping fee (INR, blank = free)" error={err("shippingFee")}>
               <Input id="shippingFee" type="number" min={0} step="any" {...register("shippingFee", { valueAsNumber: true })} />
             </Field>
-            <Field id="width" label="Width (cm)" error={err("width")}>
-              <Input id="width" type="number" min={0} step="any" {...register("width", { valueAsNumber: true })} />
+            <Field id="width" label="Width (inches)" error={err("width")} hint="Of the artwork itself, without a frame. Decimals are fine, e.g. 11.5">
+              <Input id="width" type="number" min={0} step="any" inputMode="decimal" {...register("width", { valueAsNumber: true })} />
             </Field>
-            <Field id="height" label="Height (cm)" error={err("height")}>
-              <Input id="height" type="number" min={0} step="any" {...register("height", { valueAsNumber: true })} />
+            <Field id="height" label="Height (inches)" error={err("height")}>
+              <Input id="height" type="number" min={0} step="any" inputMode="decimal" {...register("height", { valueAsNumber: true })} />
             </Field>
+            {sizeCheck && (
+              <p className="-mt-3 text-xs text-muted-foreground sm:col-span-2" aria-live="polite">
+                {sizeCheck}
+              </p>
+            )}
             <Field id="description" label="Short description" error={err("description")} className="sm:col-span-2">
-              <Textarea id="description" rows={3} {...register("description")} />
+              <Textarea
+                id="description"
+                rows={3}
+                placeholder="One or two lines shown on the artwork card, e.g. A quiet morning at the Hampi temple steps, painted in soft ochres and blues."
+                {...register("description")}
+              />
             </Field>
             <Field id="story" label="Story behind the artwork" error={err("story")} className="sm:col-span-2">
-              <Textarea id="story" rows={8} {...register("story")} />
+              <Textarea
+                id="story"
+                rows={8}
+                placeholder={
+                  "What inspired this piece? Where were you, and what caught your eye?\n" +
+                  "How did you make it: the technique, materials, or anything unusual about the process?\n" +
+                  "What do you hope people feel or notice when they look at it?"
+                }
+                {...register("story")}
+              />
             </Field>
           </CardContent>
         </Card>
@@ -180,7 +213,7 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
         <div className="flex gap-3 xl:flex-col">
           <Button type="submit" size="lg" disabled={isSubmitting || (!!artwork && !isDirty)} className="flex-1">
             {isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
-            {artwork ? "Save changes" : "Create artwork"}
+            {artwork ? "Save changes" : "Add artwork"}
           </Button>
           <Button type="button" size="lg" variant="outline" onClick={() => router.push("/admin/artworks")} className="flex-1">
             Cancel

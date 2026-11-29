@@ -19,9 +19,23 @@ export function formatPrice(price: number | null): string | null {
   }).format(price);
 }
 
-export function formatDimensions(width: number | null, height: number | null): string | null {
-  if (!width || !height) return null;
-  return `${width} × ${height} cm`;
+// Sizes are stored in centimetres (the database and "View on a wall" use cm). Artists enter and buyers
+// mostly read inches, so the form converts on the way in and out.
+const CM_PER_INCH = 2.54;
+const round = (value: number, places: number) => Math.round(value * 10 ** places) / 10 ** places;
+
+/** For the form: stored centimetres as inches, to 2 decimals (12.5 in survives the round trip exactly). */
+export const cmToInches = (cm: number | null): number | null => (cm === null ? null : round(cm / CM_PER_INCH, 2));
+
+/** For saving: entered inches as centimetres, to 2 decimals (the database keeps 2). Blank stays blank. */
+export const inchesToCm = (inches: number | null): number | null =>
+  inches === null || Number.isNaN(inches) ? inches : round(inches * CM_PER_INCH, 2);
+
+/** "12 × 16 in (30.5 × 40.6 cm)", from stored centimetres. */
+export function formatDimensions(widthCm: number | null, heightCm: number | null): string | null {
+  if (!widthCm || !heightCm) return null;
+  const inches = `${cmToInches(widthCm)} × ${cmToInches(heightCm)} in`;
+  return `${inches} (${round(widthCm, 1)} × ${round(heightCm, 1)} cm)`;
 }
 
 export function formatDate(iso: string): string {

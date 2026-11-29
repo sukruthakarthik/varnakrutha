@@ -14,6 +14,7 @@ import {
   Receipt,
   UserPlus,
   UserRound,
+  Users,
   Wrench,
 } from "lucide-react";
 import type { Role } from "@/lib/auth/roles";
@@ -30,6 +31,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; roles: R
   { href: "/admin/profile", label: "Profile", icon: UserRound, roles: ["admin", "artist"] },
   // Private study resources; admins only.
   { href: "/admin/lab", label: "Lab", icon: FlaskConical, roles: ["admin"] },
+  { href: "/admin/lab/members", label: "Lab members", icon: Users, roles: ["admin"] },
   { href: "/admin/test", label: "Test", icon: Wrench, roles: ["admin"] },
 ];
 
@@ -69,7 +71,10 @@ export function AdminSidebar({
     })),
     ...(platformCounts ? PLATFORM_NAV.map((item) => ({ ...item, badge: platformCounts[item.count] })) : []),
   ];
-  const isActive = (href: string) => (href === "/admin" ? pathname === href : pathname.startsWith(href));
+  const matches = (href: string) => (href === "/admin" ? pathname === href : pathname.startsWith(href));
+  // The most specific link wins, so /admin/lab/members highlights "Lab members", not "Lab" too.
+  const isActive = (href: string) =>
+    matches(href) && !nav.some((item) => item.href !== href && item.href.startsWith(href) && matches(item.href));
 
   return (
     <aside className="border-b border-border bg-background md:sticky md:top-0 md:h-dvh md:w-60 md:shrink-0 md:border-b-0 md:border-r">

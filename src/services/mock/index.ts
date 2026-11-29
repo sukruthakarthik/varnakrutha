@@ -48,6 +48,7 @@ function toArtwork(
     coverImage: input.coverImage ?? images[0]?.imageUrl ?? null,
     images,
     createdAt,
+    deletedAt: null,
   };
 }
 
@@ -122,7 +123,8 @@ export function createMockDataSource(): DataSource {
               (!filters.artistId || a.artistId === filters.artistId) &&
               (!filters.category || a.category === filters.category) &&
               (!filters.availability || a.availability === filters.availability) &&
-              (filters.featured === undefined || a.featured === filters.featured),
+              (filters.featured === undefined || a.featured === filters.featured) &&
+              Boolean(filters.inBin) === Boolean(a.deletedAt),
           )
           .sort(byNewest);
         return filters.limit ? result.slice(0, filters.limit) : result;
@@ -130,7 +132,7 @@ export function createMockDataSource(): DataSource {
       async getBySlug(slug, artistId) {
         const db = await getMockDb();
         return (
-          db.artworks.find((a) => a.slug === slug && (!artistId || a.artistId === artistId)) ??
+          db.artworks.find((a) => a.slug === slug && !a.deletedAt && (!artistId || a.artistId === artistId)) ??
           null
         );
       },
@@ -159,7 +161,7 @@ export function createMockDataSource(): DataSource {
         ) {
           throw new RepositoryError("An artwork with this slug already exists", "conflict");
         }
-        const updated = toArtwork(id, existing.artistId, input, existing.createdAt);
+        const updated = { ...toArtwork(id, existing.artistId, input, existing.createdAt), deletedAt: existing.deletedAt ?? null };
         db.artworks[index] = updated;
         await persistMockDb(db);
         return updated;
@@ -169,6 +171,20 @@ export function createMockDataSource(): DataSource {
         const artwork = db.artworks.find((a) => a.id === id);
         if (!artwork) throw new RepositoryError("Artwork not found", "not_found");
         artwork.availability = availability;
+        await persistMockDb(db);
+      },
+      async moveToBin(id) {
+        const db = await getMockDb();
+        const artwork = db.artworks.find((a) => a.id === id);
+        if (!artwork) throw new RepositoryError("Artwork not found", "not_found");
+        artwork.deletedAt = new Date().toISOString();
+        await persistMockDb(db);
+      },
+      async restore(id) {
+        const db = await getMockDb();
+        const artwork = db.artworks.find((a) => a.id === id);
+        if (!artwork) throw new RepositoryError("Artwork not found", "not_found");
+        artwork.deletedAt = null;
         await persistMockDb(db);
       },
       async delete(id) {
@@ -302,6 +318,16 @@ export function createMockDataSource(): DataSource {
         await fs.mkdir(dir, { recursive: true });
         await fs.writeFile(path.join(dir, fileName), bytes);
         return `/artworks/${artistSlug}/profile/${fileName}`;
+      },
+      async deleteArtworkImages(artistSlug: string, urls: string[]) {
+        const root = path.join(process.cwd(), "public", "artworks", artistSlug);
+        for (const url of urls) {
+          // Only uploaded files carry the random suffix; bundled seed images (…-main.svg) are left alone.
+          if (!url.startsWith(`/artworks/${artistSlug}/`) || !/-[0-9a-f]{8}\.(webp|jpg|png)$/.test(url)) continue;
+          const file = path.join(process.cwd(), "public", ...url.split("/").filter(Boolean));
+          if (!file.startsWith(root + path.sep)) continue;
+          await fs.rm(file, { force: true });
+        }
       },
     },
   };

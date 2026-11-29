@@ -34,6 +34,16 @@ export const CATEGORY_META: Record<
     storageFolder: "sketches",
     description: "Pencil, ink and on-location studies.",
   },
+  digital: {
+    label: "Digital",
+    storageFolder: "digital",
+    description: "Works painted and drawn on screen.",
+  },
+  abstract: {
+    label: "Abstract",
+    storageFolder: "abstract",
+    description: "Colour, form and texture beyond the literal.",
+  },
   other: {
     label: "Other",
     storageFolder: "other",
@@ -55,6 +65,12 @@ export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const MAX_IMAGE_LABEL = "4 MB";
 
 export const STORAGE_BUCKET = "artworks";
+
+/** Most photos one artwork can have. */
+export const MAX_ARTWORK_IMAGES = 20;
+
+/** Deleted artworks older than this are removed by "Clean up" in Deleted items. */
+export const BIN_RETENTION_DAYS = 30;
 
 /** The tagline sits beside the home page hero artwork, so it must stay short. */
 export const TAGLINE_MAX_LENGTH = 80;

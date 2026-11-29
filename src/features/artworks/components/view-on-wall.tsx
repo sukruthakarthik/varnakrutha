@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { Artwork } from "@/types";
+import { cmToInches, formatDimensions } from "@/utils/format";
 import { ArtworkImage } from "./artwork-image";
 
 const WALLS = [
@@ -62,7 +63,7 @@ export function ViewOnWall({ artwork }: { artwork: Artwork & { width: number; he
         <div className="pr-8">
           <DialogTitle>{artwork.title}, to scale</DialogTitle>
           <DialogDescription>
-            {artwork.width} × {artwork.height} cm, shown above a {SOFA.width} cm sofa.
+            {formatDimensions(artwork.width, artwork.height)}, shown above a {cmToInches(SOFA.width)} in ({SOFA.width} cm) sofa.
           </DialogDescription>
         </div>
 

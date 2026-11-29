@@ -191,7 +191,7 @@ export function ArtworkTable({ initialData, hiddenLimit }: { initialData: Artwor
         </p>
       </div>
       <div className="overflow-x-auto rounded-sm border border-border bg-background">
-      <table className="w-full min-w-[760px] text-sm">
+      <table className="w-full min-w-[840px] text-sm">
         <thead className="border-b border-border bg-muted/60 text-left text-xs uppercase tracking-[0.12em] text-muted-foreground">
           <tr>
             <th scope="col" className="w-10 py-3 pl-4">
@@ -271,16 +271,19 @@ export function ArtworkTable({ initialData, hiddenLimit }: { initialData: Artwor
                 </NativeSelect>
               </td>
               <td className="px-4 py-3">
-                <div className="flex justify-end gap-1">
+                <div className="flex items-center justify-end gap-1">
+                  {/* Shows the work's current state (like a switch); clicking flips it. */}
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={a.hidden ? `Show ${a.title} on the site` : `Hide ${a.title} from the site`}
-                    title={a.hidden ? "Show on site" : "Hide from site"}
+                    variant="outline"
+                    size="sm"
+                    aria-label={a.hidden ? `${a.title} is hidden. Show it on the site` : `${a.title} is on the site. Hide it`}
+                    title={a.hidden ? "Hidden from visitors. Click to show it on the site." : "Visitors can see this. Click to hide it."}
                     disabled={hiddenMutation.isPending && hiddenMutation.variables?.id === a.id}
                     onClick={() => hiddenMutation.mutate({ id: a.id, hidden: !a.hidden })}
+                    className={cn("w-[6.5rem] justify-start hover:bg-secondary hover:text-foreground", a.hidden ? "border-dashed text-muted-foreground" : "text-emerald-700 dark:text-emerald-400")}
                   >
-                    {a.hidden ? <Eye /> : <EyeOff />}
+                    {a.hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                    {a.hidden ? "Hidden" : "On site"}
                   </Button>
                   <Button asChild variant="ghost" size="icon" aria-label={`Edit ${a.title}`}>
                     <Link href={`/admin/artworks/${a.id}/edit`}>

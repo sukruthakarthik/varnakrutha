@@ -29,7 +29,6 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard; roles: R
   { href: "/admin/artworks", label: "Artworks", icon: ImageIcon, roles: ["admin", "artist"] },
   { href: "/admin/inquiries", label: "Inquiries", icon: MessageSquare, roles: ["admin"] },
   { href: "/admin/orders", label: "Orders", icon: Receipt, roles: ["admin", "artist"] },
-  { href: "/admin/profile", label: "Profile", icon: UserRound, roles: ["admin", "artist"] },
   // Private study resources; admins only.
   { href: "/admin/lab", label: "Lab", icon: FlaskConical, roles: ["admin"] },
   { href: "/admin/lab/members", label: "Lab members", icon: Users, roles: ["admin"] },
@@ -115,6 +114,17 @@ export function AdminSidebar({
           ))}
         </nav>
         <div className="flex gap-1 md:mt-auto md:flex-col">
+          {/* The artist's own account items sit together at the bottom: profile, portfolio, password, sign out. */}
+          <Link
+            href="/admin/profile"
+            aria-current={pathname.startsWith("/admin/profile") ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-sm px-3 py-2 text-sm text-muted-foreground hover:bg-secondary",
+              pathname.startsWith("/admin/profile") && "bg-secondary font-medium text-secondary-foreground",
+            )}
+          >
+            <UserRound className="size-4" aria-hidden /> Profile
+          </Link>
           <Link href="/" target="_blank" className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm text-muted-foreground hover:bg-secondary">
             <ExternalLink className="size-4" aria-hidden /> View site
           </Link>

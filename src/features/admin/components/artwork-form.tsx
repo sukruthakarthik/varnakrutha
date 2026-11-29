@@ -146,7 +146,7 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
           <EyeOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <p>
             <span className="font-medium">This work is hidden from the site.</span> You can still change anything here,
-            including availability. Visitors won&apos;t see it until you show it again with the eye button on the
+            including availability. Visitors won&apos;t see it until you show it again with the “Hidden” button on the
             Artworks page.
           </p>
         </div>

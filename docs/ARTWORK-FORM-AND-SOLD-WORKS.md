@@ -131,13 +131,13 @@ Decided 29 November 2026: whole artworks only, 30 days, cleared by hand (no sche
 - ~~Fewer photos after a sale~~ and ~~greyscale copies~~: **decided against.** Deleting can't be undone and the detail photos still help sell commissions. Greyscale only saves about 10–25% because colour is a small part of a WebP file.
 - **Shrink, don't delete (built, run only when needed):** see "Shrink tool" below.
 - **Gallery ordering:** show sold works after available ones, and add an "Available only" filter.
-- **"Hide from site" (built 30 November 2026):** the eye button on Admin → Artworks.
+- **"Hide from site" (built 30 November 2026):** the "On site / Hidden" button on each row of Admin → Artworks (it shows the current state; click to switch).
   - A hidden work stays in the admin list, faded, with a "Hidden" label.
   - Visitors can't see, open, enquire about or buy it, and search engines drop it.
   - The same button shows it again. Nothing is deleted.
   - Works with an open order can't be hidden.
   - It can still be recorded as a private sale in Orders.
-  - **In the list**, a hidden row is greyed out and its Availability menu is locked, so it isn't changed by accident. The eye, Edit and Delete buttons still work.
+  - **In the list**, a hidden row is greyed out and its Availability menu is locked, so it isn't changed by accident. The On site / Hidden, Edit and Delete buttons still work.
   - **Edit stays fully open** for hidden works, availability included, with a note at the top that the work is hidden. Finishing a work before showing it is the main reason to hide one.
   - **Several at once:** tick works (or the box at the top for all), then **Hide from site** or **Show on site**. Works that can't be hidden are skipped and named in the message.
   - **Limit:** an artist can keep up to **10** works hidden (`MAX_HIDDEN_ARTWORKS` in `src/lib/constants.ts`), so the site isn't used as private storage. Works in Deleted items don't count. Platform admins have no limit. The Artworks page shows "Hidden: 3 of 10". The database enforces it too (`20261130030000_hidden_limit.sql`).

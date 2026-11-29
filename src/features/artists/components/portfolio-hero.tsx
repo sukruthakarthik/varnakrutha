@@ -1,25 +1,26 @@
 import Link from "next/link";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ArtworkImage } from "@/features/artworks/components/artwork-image";
+import { HeroArtwork } from "@/features/artworks/components/hero-artwork";
 import { artistFirstName, artworkPath, siteConfig } from "@/lib/site";
 import type { Artist, Artwork } from "@/types";
 
 /**
- * Top of an artist's portfolio: their chosen painting fills the background, with "Art by <first name>",
+ * Top of an artist's portfolio: their chosen painting, shown whole over a blurred copy of itself, with "Art by <first name>",
  * their tagline and the main actions over it. Without any artwork it falls back to a plain warm panel.
  */
 export function PortfolioHero({ artist, cover, contactHref }: { artist: Artist; cover: Artwork | undefined; contactHref: string }) {
   return (
-    <section className="relative isolate flex min-h-[70vh] items-end overflow-hidden bg-[#1d1a17] text-[#faf7f2] md:min-h-[min(88vh,54rem)]">
-      {cover?.coverImage && (
-        <ArtworkImage src={cover.coverImage} alt={cover.title} sizes="100vw" priority className="-z-10 animate-settle" />
-      )}
-      {/* Keeps the text readable on any painting. */}
-      <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/35 to-black/10" aria-hidden />
+    <section className="relative isolate flex min-h-[85svh] items-end overflow-hidden bg-[#1d1a17] text-[#faf7f2] md:min-h-[min(88vh,54rem)]">
+      {cover?.coverImage && <HeroArtwork src={cover.coverImage} alt={cover.title} />}
+      {/* Keeps the text readable: from below on phones, from the left (the text side) on wider screens. */}
+      <span
+        className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent md:bg-gradient-to-r md:from-black/70 md:via-black/25 md:to-transparent"
+        aria-hidden
+      />
 
       <div className="container-page w-full pb-14 pt-32 md:pb-20">
-        <div className="max-w-3xl space-y-6">
+        <div className="max-w-3xl space-y-6 md:max-w-[48%]">
           <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#e9c9a8] animate-in fade-in fill-mode-both duration-700">
             {artist.name} · {siteConfig.name}
           </p>

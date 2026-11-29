@@ -115,7 +115,8 @@ export async function setArtworkHidden(id: string, hidden: boolean): Promise<Act
   try {
     const { admin, artwork } = await assertOwnership(id);
     const { skipped } = await changeHidden(admin, [artwork], z.boolean().parse(hidden));
-    if (skipped.length > 0) return { ok: false, error: skipped[0].reason };
+    const [problem] = skipped;
+    if (problem) return { ok: false, error: problem.reason };
     return { ok: true, data: undefined };
   } catch (error) {
     return actionError(error);

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { homeFeatured, pickCoverArtwork } from "@/features/artists/portfolio";
 import { ArtworkCard } from "@/features/artworks/components/artwork-card";
 import { ArtworkImage } from "@/features/artworks/components/artwork-image";
+import { HeroArtwork } from "@/features/artworks/components/hero-artwork";
 import { CATEGORY_META } from "@/lib/constants";
 import { artistPath, artworkPath, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -45,13 +46,14 @@ export default async function HomePage() {
   return (
     <>
       {/* 1. Hero: the platform, over a featured painting */}
-      <section className="relative isolate flex min-h-[72vh] items-end overflow-hidden bg-[#1d1a17] text-[#faf7f2] md:min-h-[min(88vh,54rem)]">
-        {hero?.coverImage && (
-          <ArtworkImage src={hero.coverImage} alt={hero.title} sizes="100vw" priority className="-z-10 animate-settle" />
-        )}
-        <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/40 to-black/10" aria-hidden />
+      <section className="relative isolate flex min-h-[85svh] items-end overflow-hidden bg-[#1d1a17] text-[#faf7f2] md:min-h-[min(88vh,54rem)]">
+        {hero?.coverImage && <HeroArtwork src={hero.coverImage} alt={hero.title} />}
+        <span
+          className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/40 to-transparent md:bg-gradient-to-r md:from-black/70 md:via-black/25 md:to-transparent"
+          aria-hidden
+        />
         <div className="container-page w-full pb-14 pt-32 md:pb-20">
-          <div className="max-w-3xl space-y-6">
+          <div className="max-w-3xl space-y-6 md:max-w-[48%]">
             <p className="text-xs font-medium uppercase tracking-[0.25em] text-[#e9c9a8]">Original art · independent artists</p>
             <h1 className="text-balance text-6xl leading-[0.95] tracking-[-0.02em] sm:text-7xl lg:text-[6.5rem]">
               {siteConfig.name}

@@ -171,8 +171,8 @@ export function ImageManager({ images, category, slug, onChange }: ImageManagerP
         {status ?? "Upload photos"}
       </Button>
       <p className="text-xs text-muted-foreground">
-        You can select several photos at once (up to {MAX_ARTWORK_IMAGES}): the full piece, close-ups of details or texture, and the
-        work framed or on a wall. Use the arrows to put them in order (« moves a photo straight to first). The first
+        One photo is enough. If you like, add more (up to {MAX_ARTWORK_IMAGES}, several at once): close-ups of details or
+        texture, or the work framed or on a wall. Use the arrows to put them in order (« moves a photo straight to first). The first
         photo is the cover, shown on the gallery card and first on the artwork page. Upload straight from your phone
         or camera. They are resized to {DEFAULT_COMPRESSION.maxDimension}px and compressed automatically, and location
         data is removed.

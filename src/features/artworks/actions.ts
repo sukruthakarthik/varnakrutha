@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionError, type ActionResult } from "@/lib/action-result";
 import { requireAdminAction, type AdminContext } from "@/lib/auth";
-import { BIN_RETENTION_DAYS, MAX_ARTWORK_IMAGES } from "@/lib/constants";
+import { BIN_RETENTION_DAYS, MAX_ARTWORK_IMAGES, MAX_HIDDEN_ARTWORKS } from "@/lib/constants";
 import { artworkHasOpenOrder } from "@/services/orders";
 import { RepositoryError } from "@/services/types";
 import { AVAILABILITY, CATEGORIES, type Artwork, type Availability } from "@/types";
@@ -113,12 +113,64 @@ export async function setArtworkAvailability(
  */
 export async function setArtworkHidden(id: string, hidden: boolean): Promise<ActionResult> {
   try {
-    const { admin } = await assertOwnership(id);
-    // Hiding mid-sale would leave the buyer with an order for a painting they can no longer see.
-    if (hidden && (await artworkHasOpenOrder(id))) return { ok: false, error: OPEN_ORDER_MESSAGE };
-    await admin.dataSource.artworks.setHidden(id, z.boolean().parse(hidden));
-    revalidatePublic();
+    const { admin, artwork } = await assertOwnership(id);
+    const { skipped } = await changeHidden(admin, [artwork], z.boolean().parse(hidden));
+    if (skipped.length > 0) return { ok: false, error: skipped[0].reason };
     return { ok: true, data: undefined };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+const HIDDEN_LIMIT_MESSAGE = `You can keep up to ${MAX_HIDDEN_ARTWORKS} works hidden. Show or delete one to hide another.`;
+
+export interface HiddenChangeResult {
+  changed: string[];
+  skipped: { id: string; title: string; reason: string }[];
+}
+
+/**
+ * Hides or shows the given artworks (already checked to be the admin's own). When hiding, works with an open
+ * order are skipped, and artists stop at MAX_HIDDEN_ARTWORKS; platform admins have no limit.
+ */
+async function changeHidden(admin: AdminContext, artworks: Artwork[], hidden: boolean): Promise<HiddenChangeResult> {
+  const result: HiddenChangeResult = { changed: [], skipped: [] };
+  let free = Number.POSITIVE_INFINITY;
+  if (hidden && !admin.isPlatformAdmin) {
+    // Works in Deleted items aren't listed, so they don't count towards the limit.
+    const own = await admin.dataSource.artworks.list({ artistId: admin.artist.id, includeHidden: true });
+    free = MAX_HIDDEN_ARTWORKS - own.filter((a) => a.hidden).length;
+  }
+  for (const artwork of artworks) {
+    if (Boolean(artwork.hidden) === hidden) continue;
+    if (hidden) {
+      // Hiding mid-sale would leave the buyer with an order for a painting they can no longer see.
+      if (await artworkHasOpenOrder(artwork.id)) {
+        result.skipped.push({ id: artwork.id, title: artwork.title, reason: OPEN_ORDER_MESSAGE });
+        continue;
+      }
+      if (free <= 0) {
+        result.skipped.push({ id: artwork.id, title: artwork.title, reason: HIDDEN_LIMIT_MESSAGE });
+        continue;
+      }
+      free -= 1;
+    }
+    await admin.dataSource.artworks.setHidden(artwork.id, hidden);
+    result.changed.push(artwork.id);
+  }
+  if (result.changed.length > 0) revalidatePublic();
+  return result;
+}
+
+/** Hides or shows several artworks at once (ticked on the Artworks page). */
+export async function setArtworksHidden(ids: string[], hidden: boolean): Promise<ActionResult<HiddenChangeResult>> {
+  try {
+    const admin = await requireAdminAction();
+    const parsedIds = z.array(idSchema).min(1).max(500).parse(ids);
+    const found = await Promise.all([...new Set(parsedIds)].map((id) => admin.dataSource.artworks.getById(id)));
+    // Only the admin's own works, and not ones in Deleted items (those must be restored first).
+    const own = found.filter((a): a is Artwork => Boolean(a && a.artistId === admin.artist.id && !a.deletedAt));
+    return { ok: true, data: await changeHidden(admin, own, z.boolean().parse(hidden)) };
   } catch (error) {
     return actionError(error);
   }

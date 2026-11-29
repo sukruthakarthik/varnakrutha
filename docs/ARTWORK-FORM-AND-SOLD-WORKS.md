@@ -26,7 +26,7 @@ Changed in `src/features/admin/components/artwork-form.tsx` and `src/features/ad
 
 ### Multiple photos
 
-Uploading several photos was already supported: up to 20 per artwork, selected all at once, with reordering. The public page shows them as a gallery with thumbnails and a full-screen viewer.
+**At least one photo is required; more are optional.** Uploading several photos was already supported: up to 20 per artwork, selected all at once, with reordering. The public page shows them as a gallery with thumbnails and a full-screen viewer.
 
 **The first photo is the cover** (changed 30 November 2026). The separate ★ cover button is gone:
 - Each thumbnail shows its position (1, 2, 3…), and photo 1 is marked "Cover".
@@ -137,6 +137,11 @@ Decided 29 November 2026: whole artworks only, 30 days, cleared by hand (no sche
   - The same button shows it again. Nothing is deleted.
   - Works with an open order can't be hidden.
   - It can still be recorded as a private sale in Orders.
+  - **In the list**, a hidden row is greyed out and its Availability menu is locked, so it isn't changed by accident. The eye, Edit and Delete buttons still work.
+  - **Edit stays fully open** for hidden works, availability included, with a note at the top that the work is hidden. Finishing a work before showing it is the main reason to hide one.
+  - **Several at once:** tick works (or the box at the top for all), then **Hide from site** or **Show on site**. Works that can't be hidden are skipped and named in the message.
+  - **Limit:** an artist can keep up to **10** works hidden (`MAX_HIDDEN_ARTWORKS` in `src/lib/constants.ts`), so the site isn't used as private storage. Works in Deleted items don't count. Platform admins have no limit. The Artworks page shows "Hidden: 3 of 10". The database enforces it too (`20261130030000_hidden_limit.sql`).
+  - **Admin → Artists** (platform admins only): each artist's works on the site, hidden ("3 of 10", flagged at the limit) and sold.
 
 ### Shrink tool
 
@@ -165,6 +170,7 @@ Run these in Supabase (SQL editor), in order, then deploy:
 3. `supabase/migrations/20261130000000_lab_members.sql`
 4. `supabase/migrations/20261130010000_hidden_artworks.sql`
 5. `supabase/migrations/20261130020000_artist_portfolio.sql`: adds the cover painting, removes hyphens from artist addresses (old ones redirect), and lets artists delete photos left in their old folder.
+6. `supabase/migrations/20261130030000_hidden_limit.sql`: limits artists to 10 hidden works.
 
 (Plus the migration for multiple categories and pixel sizes, if it isn't already applied.)
 

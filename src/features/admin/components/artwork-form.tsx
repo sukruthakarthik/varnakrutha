@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -140,6 +140,17 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-6 xl:grid-cols-[2fr_1fr]">
+      {artwork?.hidden && (
+        // Hidden works stay fully editable: the usual reason to hide one is to finish it before showing it.
+        <div role="status" className="flex items-start gap-3 rounded-sm border border-border bg-muted/60 p-4 text-sm xl:col-span-2">
+          <EyeOff className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p>
+            <span className="font-medium">This work is hidden from the site.</span> You can still change anything here,
+            including availability. Visitors won&apos;t see it until you show it again with the eye button on the
+            Artworks page.
+          </p>
+        </div>
+      )}
       <div className="space-y-6">
         <Card>
           <CardHeader>

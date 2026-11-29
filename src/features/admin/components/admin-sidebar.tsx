@@ -41,10 +41,11 @@ interface PlatformCounts {
   applications: number;
 }
 
-const PLATFORM_NAV = [
+const PLATFORM_NAV: { href: string; label: string; icon: typeof LayoutDashboard; count: keyof PlatformCounts | null }[] = [
+  { href: "/admin/artists", label: "Artists", icon: Palette, count: null },
   { href: "/admin/reviews", label: "Reviews", icon: ClipboardCheck, count: "reviews" },
   { href: "/admin/applications", label: "Applications", icon: UserPlus, count: "applications" },
-] as const;
+];
 
 /**
  * `platformCounts` is null for artists; only admins see the platform links.
@@ -76,7 +77,7 @@ export function AdminSidebar({
       ...item,
       badge: 0,
     })),
-    ...(platformCounts ? PLATFORM_NAV.map((item) => ({ ...item, badge: platformCounts[item.count] })) : []),
+    ...(platformCounts ? PLATFORM_NAV.map((item) => ({ ...item, badge: item.count ? platformCounts[item.count] : 0 })) : []),
   ];
   const matches = (href: string) => (href === "/admin" ? pathname === href : pathname.startsWith(href));
   // The most specific link wins, so /admin/lab/members highlights "Lab members", not "Lab" too.

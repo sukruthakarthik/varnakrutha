@@ -55,7 +55,10 @@ export const artworkInputSchema = z.object({
   availability: z.enum(AVAILABILITY),
   featured: z.boolean(),
   coverImage: z.string().trim().max(1000).nullable(),
-  images: z.array(z.string().trim().min(1).max(1000)).max(MAX_ARTWORK_IMAGES, `Up to ${MAX_ARTWORK_IMAGES} photos per artwork`),
+  images: z
+    .array(z.string().trim().min(1).max(1000))
+    .min(1, "Add at least one photo")
+    .max(MAX_ARTWORK_IMAGES, `Up to ${MAX_ARTWORK_IMAGES} photos per artwork`),
 })
   .superRefine((a, ctx) => {
     if (!a.categories.includes("digital")) return;

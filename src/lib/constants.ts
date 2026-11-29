@@ -77,6 +77,12 @@ export const MAX_ARTWORK_IMAGES = 20;
 /** Deleted artworks older than this are removed by "Clean up" in Deleted items. */
 export const BIN_RETENTION_DAYS = 30;
 
+/**
+ * Most works an artist can keep hidden from the site, so Varnakrutha isn't used as private storage.
+ * Platform admins have no limit. Also enforced in the database (20261130030000_hidden_limit.sql).
+ */
+export const MAX_HIDDEN_ARTWORKS = 10;
+
 /** The tagline sits beside the home page hero artwork, so it must stay short. */
 export const TAGLINE_MAX_LENGTH = 80;
 

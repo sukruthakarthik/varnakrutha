@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ShrinkSoldPage() {
   const { artist, dataSource } = await requirePlatformAdminPage();
-  const sold = await dataSource.artworks.list({ artistId: artist.id, availability: "sold" });
+  const sold = await dataSource.artworks.list({ artistId: artist.id, availability: "sold", includeHidden: true });
   const candidates: ShrinkCandidate[] = sold.map((a) => ({
     id: a.id,
     title: a.title,

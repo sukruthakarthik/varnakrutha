@@ -129,6 +129,8 @@ export interface Artwork {
   createdAt: string;
   /** Set while the artwork is in Deleted items: hidden from the site, restorable until the bin is emptied. */
   deletedAt?: string | null;
+  /** "Hide from site": kept in the artist's admin, never shown to visitors. */
+  hidden?: boolean;
 }
 
 export interface Inquiry {

@@ -23,7 +23,19 @@ import { adminKeys } from "../hooks";
 import { Field } from "./form-field";
 import { ImageManager } from "./image-manager";
 
+/**
+ * Photos in display order, cover first. Older artworks could star any photo as the cover; it is moved to the
+ * front so it stays the cover now that the first photo always is.
+ */
+function photosCoverFirst(a?: Artwork): string[] {
+  const urls = a?.images.map((i) => i.imageUrl) ?? [];
+  const cover = a?.coverImage;
+  if (!cover || !urls.includes(cover) || urls[0] === cover) return urls;
+  return [cover, ...urls.filter((u) => u !== cover)];
+}
+
 function toFormValues(a?: Artwork): ArtworkFormValues {
+  const images = photosCoverFirst(a);
   return {
     title: a?.title ?? "",
     slug: a?.slug ?? "",
@@ -41,8 +53,9 @@ function toFormValues(a?: Artwork): ArtworkFormValues {
     shippingFee: a?.shippingFee ?? null,
     availability: a?.availability ?? "available",
     featured: a?.featured ?? false,
-    coverImage: a?.coverImage ?? null,
-    images: a?.images.map((i) => i.imageUrl) ?? [],
+    // The first photo is always the cover.
+    coverImage: images[0] ?? a?.coverImage ?? null,
+    images,
   };
 }
 
@@ -65,9 +78,8 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
     defaultValues: toFormValues(artwork),
   });
 
-  const [images, coverImage, categories, slug, price, pixelWidth, pixelHeight, widthIn, heightIn] = watch([
+  const [images, categories, slug, price, pixelWidth, pixelHeight, widthIn, heightIn] = watch([
     "images",
-    "coverImage",
     "categories",
     "slug",
     "price",
@@ -103,7 +115,13 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
 
   async function onSubmit() {
     const entered = getValues();
-    const values = { ...entered, width: inchesToCm(entered.width ?? null), height: inchesToCm(entered.height ?? null) };
+    const values = {
+      ...entered,
+      width: inchesToCm(entered.width ?? null),
+      height: inchesToCm(entered.height ?? null),
+      // The first photo is the cover; derived here too so the two can never disagree.
+      coverImage: entered.images[0] ?? null,
+    };
     const res = artwork ? await updateArtwork(artwork.id, values) : await createArtwork(values);
     if (!res.ok) {
       toast.error(res.error);
@@ -257,13 +275,13 @@ export function ArtworkForm({ artwork, artistSlug }: { artwork?: Artwork; artist
           <CardContent>
             <ImageManager
               images={images}
-              cover={coverImage}
               // Uploads are filed under the first chosen category's folder.
               category={CATEGORIES.find((c) => categories.includes(c)) ?? null}
               slug={slug}
-              onChange={(next, cover) => {
+              onChange={(next) => {
                 setValue("images", next, { shouldDirty: true });
-                setValue("coverImage", cover, { shouldDirty: true });
+                // The first photo is the cover.
+                setValue("coverImage", next[0] ?? null, { shouldDirty: true });
               }}
             />
             {err("images") && <p className="mt-2 text-sm text-destructive">{err("images")}</p>}

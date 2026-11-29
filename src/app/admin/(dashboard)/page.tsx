@@ -12,15 +12,19 @@ export default async function AdminDashboardPage() {
   const { artist, dataSource, isPlatformAdmin } = await requireAdminPage();
   // Inquiries are admin-only (and cover every artist); artists see just their own artworks.
   const [artworks, inquiries] = await Promise.all([
-    dataSource.artworks.list({ artistId: artist.id }),
+    dataSource.artworks.list({ artistId: artist.id, includeHidden: true }),
     isPlatformAdmin ? dataSource.inquiries.list() : Promise.resolve(null),
   ]);
 
+  // Counts match what visitors see: hidden works are left out and counted on their own.
+  const onSite = artworks.filter((a) => !a.hidden);
+  const hiddenCount = artworks.length - onSite.length;
   const stats = [
-    { label: "Total artworks", value: artworks.length },
-    { label: "Available", value: artworks.filter((a) => a.availability === "available").length },
-    { label: "Reserved", value: artworks.filter((a) => a.availability === "reserved").length },
-    { label: "Sold", value: artworks.filter((a) => a.availability === "sold").length },
+    { label: "On the site", value: onSite.length },
+    { label: "Available", value: onSite.filter((a) => a.availability === "available").length },
+    { label: "Reserved", value: onSite.filter((a) => a.availability === "reserved").length },
+    { label: "Sold", value: onSite.filter((a) => a.availability === "sold").length },
+    ...(hiddenCount > 0 ? [{ label: "Hidden", value: hiddenCount }] : []),
     ...(inquiries ? [{ label: "New inquiries", value: inquiries.filter((i) => i.status === "new").length }] : []),
   ];
 
@@ -51,7 +55,7 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
-      <dl className={inquiries ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-5" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
+      <dl className={stats.length > 4 ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
         {stats.map((s) => (
           <Card key={s.label} className="p-5">
             <dt className="text-xs uppercase tracking-[0.15em] text-muted-foreground">{s.label}</dt>

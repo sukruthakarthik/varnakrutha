@@ -170,6 +170,7 @@ async function supabaseStore(): Promise<OrderStore> {
         )
         .eq("id", artworkId)
         .is("deleted_at", null)
+        .eq("hidden", false)
         .maybeSingle();
       fail(error);
       if (!data) return null;
@@ -319,7 +320,7 @@ function mockStore(): OrderStore {
   return {
     async checkoutTarget(artworkId) {
       const db = await getMockDb();
-      const artwork = db.artworks.find((a) => a.id === artworkId && !a.deletedAt);
+      const artwork = db.artworks.find((a) => a.id === artworkId && !a.deletedAt && !a.hidden);
       const artist = artwork && db.artists.find((a) => a.id === artwork.artistId);
       if (!artwork || !artist) return null;
       // Mock-only payment settings: add "commissionRateBps" / "razorpayAccountId" to the artist in .data/db.json.

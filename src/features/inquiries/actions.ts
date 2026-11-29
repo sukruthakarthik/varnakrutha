@@ -32,7 +32,7 @@ export async function submitInquiry(values: InquiryFormValues): Promise<ActionRe
     let artistId = requestedArtistId && published.has(requestedArtistId) ? requestedArtistId : null;
     if (input.artworkId) {
       const artwork = await ds.artworks.getById(input.artworkId);
-      if (artwork && !artwork.deletedAt && published.has(artwork.artistId)) artistId = artwork.artistId;
+      if (artwork && !artwork.deletedAt && !artwork.hidden && published.has(artwork.artistId)) artistId = artwork.artistId;
       else input.artworkId = null;
     }
     await ds.inquiries.create(artistId ?? (await getCurrentArtist()).id, input);

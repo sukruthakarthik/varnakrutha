@@ -51,6 +51,7 @@ function toArtwork(
     images,
     createdAt,
     deletedAt: null,
+    hidden: false,
   };
 }
 
@@ -126,7 +127,8 @@ export function createMockDataSource(): DataSource {
               (!filters.category || a.categories.includes(filters.category)) &&
               (!filters.availability || a.availability === filters.availability) &&
               (filters.featured === undefined || a.featured === filters.featured) &&
-              Boolean(filters.inBin) === Boolean(a.deletedAt),
+              Boolean(filters.inBin) === Boolean(a.deletedAt) &&
+              (filters.inBin || filters.includeHidden || !a.hidden),
           )
           .sort(byNewest);
         return filters.limit ? result.slice(0, filters.limit) : result;
@@ -134,7 +136,7 @@ export function createMockDataSource(): DataSource {
       async getBySlug(slug, artistId) {
         const db = await getMockDb();
         return (
-          db.artworks.find((a) => a.slug === slug && !a.deletedAt && (!artistId || a.artistId === artistId)) ??
+          db.artworks.find((a) => a.slug === slug && !a.deletedAt && !a.hidden && (!artistId || a.artistId === artistId)) ??
           null
         );
       },
@@ -163,7 +165,7 @@ export function createMockDataSource(): DataSource {
         ) {
           throw new RepositoryError("An artwork with this slug already exists", "conflict");
         }
-        const updated = { ...toArtwork(id, existing.artistId, input, existing.createdAt), deletedAt: existing.deletedAt ?? null };
+        const updated = { ...toArtwork(id, existing.artistId, input, existing.createdAt), deletedAt: existing.deletedAt ?? null, hidden: existing.hidden ?? false };
         db.artworks[index] = updated;
         await persistMockDb(db);
         return updated;
@@ -173,6 +175,13 @@ export function createMockDataSource(): DataSource {
         const artwork = db.artworks.find((a) => a.id === id);
         if (!artwork) throw new RepositoryError("Artwork not found", "not_found");
         artwork.availability = availability;
+        await persistMockDb(db);
+      },
+      async setHidden(id, hidden) {
+        const db = await getMockDb();
+        const artwork = db.artworks.find((a) => a.id === id);
+        if (!artwork) throw new RepositoryError("Artwork not found", "not_found");
+        artwork.hidden = hidden;
         await persistMockDb(db);
       },
       async moveToBin(id) {

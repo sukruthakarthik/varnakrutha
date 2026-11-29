@@ -49,7 +49,7 @@ async function deleteFiles(admin: AdminContext, urls: string[]) {
 
 export async function listAdminArtworks(): Promise<Artwork[]> {
   const admin = await requireAdminAction();
-  return admin.dataSource.artworks.list({ artistId: admin.artist.id });
+  return admin.dataSource.artworks.list({ artistId: admin.artist.id, includeHidden: true });
 }
 
 export async function createArtwork(values: ArtworkFormValues): Promise<ActionResult<{ id: string }>> {
@@ -98,6 +98,23 @@ export async function setArtworkAvailability(
     const { admin } = await assertOwnership(id);
     if (await artworkHasOpenOrder(id)) return { ok: false, error: OPEN_ORDER_MESSAGE };
     await admin.dataSource.artworks.setAvailability(id, z.enum(AVAILABILITY).parse(availability));
+    revalidatePublic();
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+/**
+ * "Hide from site" / "Show on site". A hidden artwork stays in the artist's admin, unchanged, but visitors
+ * can't see, open, enquire about or buy it.
+ */
+export async function setArtworkHidden(id: string, hidden: boolean): Promise<ActionResult> {
+  try {
+    const { admin } = await assertOwnership(id);
+    // Hiding mid-sale would leave the buyer with an order for a painting they can no longer see.
+    if (hidden && (await artworkHasOpenOrder(id))) return { ok: false, error: OPEN_ORDER_MESSAGE };
+    await admin.dataSource.artworks.setHidden(id, z.boolean().parse(hidden));
     revalidatePublic();
     return { ok: true, data: undefined };
   } catch (error) {

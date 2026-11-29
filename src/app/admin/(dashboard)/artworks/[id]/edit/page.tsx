@@ -24,10 +24,18 @@ export default async function EditArtworkPage({ params }: Props) {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-4xl">Edit “{artwork.title}”</h1>
-        <Link href={artworkPath(artwork.slug, artist.slug)} target="_blank" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
-          View live <ExternalLink className="size-4" aria-hidden />
-        </Link>
+        {!artwork.hidden && (
+          <Link href={artworkPath(artwork.slug, artist.slug)} target="_blank" className="inline-flex items-center gap-2 text-sm text-primary hover:underline">
+            View live <ExternalLink className="size-4" aria-hidden />
+          </Link>
+        )}
       </div>
+      {artwork.hidden && (
+        <p role="status" className="rounded-sm border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+          This artwork is hidden from the site, so visitors can&apos;t see it. To show it again, use the eye button on
+          the Artworks page.
+        </p>
+      )}
       <ArtworkForm artwork={artwork} artistSlug={artist.slug} />
     </div>
   );

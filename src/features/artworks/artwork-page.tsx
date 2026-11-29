@@ -87,7 +87,8 @@ export async function ArtworkDetail({ artist, artwork }: { artist: Artist; artwo
     { label: "Dimensions", value: dimensions },
     { label: "Prints", value: printSizes.length ? `${printSizes.join(", ")} · paper or canvas` : null },
     { label: artwork.categories.length > 1 ? "Categories" : "Category", value: categoryLabels(artwork.categories) },
-    { label: "Price", value: artwork.availability === "sold" ? null : price },
+    // No price set: say so, so buyers know to use the Enquire button below rather than wonder.
+    { label: "Price", value: artwork.availability === "sold" ? null : (price ?? "Price on request") },
   ].filter((d): d is { label: string; value: string } => Boolean(d.value));
 
   const jsonLd = {

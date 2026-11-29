@@ -8,7 +8,7 @@ export const metadata = { title: "Artworks" };
 
 export default async function AdminArtworksPage() {
   const { artist, dataSource } = await requireAdminPage();
-  const artworks = await dataSource.artworks.list({ artistId: artist.id });
+  const artworks = await dataSource.artworks.list({ artistId: artist.id, includeHidden: true });
 
   return (
     <div className="space-y-8">

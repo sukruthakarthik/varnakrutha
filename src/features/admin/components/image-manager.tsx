@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2, Star, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronsLeft, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { uploadArtworkImage } from "@/features/artworks/actions";
@@ -13,15 +13,15 @@ import type { Category } from "@/types";
 import { formatBytes } from "@/utils/format";
 
 interface ImageManagerProps {
+  /** In display order. The first photo is the cover. */
   images: string[];
-  cover: string | null;
   /** Null until at least one category is chosen. */
   category: Category | null;
   slug: string;
-  onChange: (images: string[], cover: string | null) => void;
+  onChange: (images: string[]) => void;
 }
 
-export function ImageManager({ images, cover, category, slug, onChange }: ImageManagerProps) {
+export function ImageManager({ images, category, slug, onChange }: ImageManagerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
   const busy = status !== null;
@@ -48,7 +48,6 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
       toast.warning(`Only the first ${room} photo${room > 1 ? "s" : ""} will be added (limit ${MAX_ARTWORK_IMAGES}).`);
     }
     let next = [...images];
-    let nextCover = cover;
     let uploaded = 0;
     let originalTotal = 0;
     let compressedTotal = 0;
@@ -79,8 +78,7 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
         originalTotal += original.size;
         compressedTotal += file.size;
         next = [...next, res.data.url];
-        nextCover ??= res.data.url;
-        onChange(next, nextCover);
+        onChange(next);
       }
     } finally {
       setStatus(null);
@@ -99,12 +97,19 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
     if (target < 0 || target >= images.length) return;
     const next = [...images];
     [next[index], next[target]] = [next[target]!, next[index]!];
-    onChange(next, cover);
+    onChange(next);
+  }
+
+  /** Moves the photo to position 1, which makes it the cover. */
+  function moveToFirst(index: number) {
+    if (index === 0) return;
+    const next = [...images];
+    const [photo] = next.splice(index, 1);
+    onChange([photo!, ...next]);
   }
 
   function remove(url: string) {
-    const next = images.filter((i) => i !== url);
-    onChange(next, cover === url ? (next[0] ?? null) : cover);
+    onChange(images.filter((i) => i !== url));
   }
 
   return (
@@ -112,19 +117,33 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
       {images.length > 0 && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {images.map((url, i) => (
-            <li key={url} className={cn("overflow-hidden rounded-sm border bg-background", cover === url ? "border-primary ring-2 ring-primary/40" : "border-border")}>
+            <li key={url} className={cn("overflow-hidden rounded-sm border bg-background", i === 0 ? "border-primary ring-2 ring-primary/40" : "border-border")}>
               <div className="relative aspect-square bg-secondary">
-                <ArtworkImage src={url} alt={`Image ${i + 1}`} sizes="200px" />
-                {cover === url && (
-                  <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">Cover</span>
-                )}
+                <ArtworkImage src={url} alt={`Photo ${i + 1}${i === 0 ? " (cover)" : ""}`} sizes="200px" />
+                <span
+                  className={cn(
+                    "absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs",
+                    i === 0 ? "bg-primary text-primary-foreground" : "bg-background/85 text-foreground",
+                  )}
+                >
+                  {i === 0 ? "1 · Cover" : i + 1}
+                </span>
               </div>
               <div className="flex items-center justify-between p-1">
                 <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Move left" disabled={i === 0} onClick={() => move(i, -1)}>
                   <ArrowLeft />
                 </Button>
-                <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Set as cover" disabled={cover === url} onClick={() => onChange(images, url)}>
-                  <Star />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  aria-label="Move to first (cover)"
+                  title="Move to first (cover)"
+                  disabled={i === 0}
+                  onClick={() => moveToFirst(i)}
+                >
+                  <ChevronsLeft />
                 </Button>
                 <Button type="button" variant="ghost" size="icon" className="size-8 text-destructive" aria-label="Remove image" onClick={() => remove(url)}>
                   <Trash2 />
@@ -153,8 +172,10 @@ export function ImageManager({ images, cover, category, slug, onChange }: ImageM
       </Button>
       <p className="text-xs text-muted-foreground">
         You can select several photos at once (up to {MAX_ARTWORK_IMAGES}): the full piece, close-ups of details or texture, and the
-        work framed or on a wall. Use the arrows to reorder them. Upload straight from your phone or camera. They are resized to {DEFAULT_COMPRESSION.maxDimension}px and
-        compressed automatically, and location data is removed. The starred image is used as the cover.
+        work framed or on a wall. Use the arrows to put them in order (« moves a photo straight to first). The first
+        photo is the cover, shown on the gallery card and first on the artwork page. Upload straight from your phone
+        or camera. They are resized to {DEFAULT_COMPRESSION.maxDimension}px and compressed automatically, and location
+        data is removed.
       </p>
     </div>
   );

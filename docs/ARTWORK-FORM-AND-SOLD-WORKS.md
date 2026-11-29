@@ -26,7 +26,13 @@ Changed in `src/features/admin/components/artwork-form.tsx` and `src/features/ad
 
 ### Multiple photos
 
-Uploading several photos was already supported: up to 20 per artwork, selected all at once, with reordering and a starred cover photo. The public page shows them as a gallery with thumbnails and a full-screen viewer.
+Uploading several photos was already supported: up to 20 per artwork, selected all at once, with reordering. The public page shows them as a gallery with thumbnails and a full-screen viewer.
+
+**The first photo is the cover** (changed 30 November 2026). The separate ★ cover button is gone:
+- Each thumbnail shows its position (1, 2, 3…), and photo 1 is marked "Cover".
+- ← → move a photo one step; « moves it straight to first.
+- The gallery card and the artwork page now always open on the same photo. Before, a starred cover that wasn't first showed on the card, but the page opened on photo 1.
+- Older artworks keep their cover: opening one in the editor moves its starred photo to position 1.
 
 To make this easier to discover, the help text under the upload button now says that several photos can be selected and suggests which shots help: the full piece, close-ups of detail or texture, and the work framed or on a wall.
 
@@ -121,11 +127,16 @@ Decided 29 November 2026: whole artworks only, 30 days, cleared by hand (no sche
 
 ### Proposed additions
 
-- **"Price on request":** for unsold paintings without a price, show this in the Price row instead of leaving the row out, so buyers know to use the Enquire button.
+- **"Price on request" (built 30 November 2026):** unsold paintings without a price show "Price on request" in the Price row instead of leaving the row out, so buyers know to use the Enquire button.
 - ~~Fewer photos after a sale~~ and ~~greyscale copies~~: **decided against.** Deleting can't be undone and the detail photos still help sell commissions. Greyscale only saves about 10–25% because colour is a small part of a WebP file.
 - **Shrink, don't delete (built, run only when needed):** see "Shrink tool" below.
 - **Gallery ordering:** show sold works after available ones, and add an "Available only" filter.
-- **"Hide from site":** a per-artwork option for artists who'd rather not show sold work.
+- **"Hide from site" (built 30 November 2026):** the eye button on Admin → Artworks.
+  - A hidden work stays in the admin list, faded, with a "Hidden" label.
+  - Visitors can't see, open, enquire about or buy it, and search engines drop it.
+  - The same button shows it again. Nothing is deleted.
+  - Works with an open order can't be hidden.
+  - It can still be recorded as a private sale in Orders.
 
 ### Shrink tool
 
@@ -151,6 +162,10 @@ Run these in Supabase (SQL editor), in order, then deploy:
 
 1. `supabase/migrations/20261129000000_more_categories.sql`
 2. `supabase/migrations/20261129010000_deleted_items.sql`
+3. `supabase/migrations/20261130000000_lab_members.sql`
+4. `supabase/migrations/20261130010000_hidden_artworks.sql`
+
+(Plus the migration for multiple categories and pixel sizes, if it isn't already applied.)
 
 Then run `npm run typecheck` and `npm run build` on a machine with Node.js. None of this has been type-checked yet.
 

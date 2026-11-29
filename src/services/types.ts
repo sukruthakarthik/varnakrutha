@@ -24,6 +24,11 @@ export interface ArtworkFilters {
   limit?: number;
   /** true lists only artworks in Deleted items; otherwise they're left out. */
   inBin?: boolean;
+  /**
+   * Admin lists only: also include artworks hidden from the site. Public pages leave it unset, so hidden
+   * works never appear there. (Deleted items always include hidden works.)
+   */
+  includeHidden?: boolean;
 }
 
 export interface ArtistRepository {
@@ -52,15 +57,17 @@ export interface ProfileReviewRepository {
 }
 
 export interface ArtworkRepository {
-  /** Leaves out artworks in Deleted items unless `inBin` is set. */
+  /** Leaves out artworks in Deleted items unless `inBin` is set, and hidden ones unless `includeHidden` is. */
   list(filters?: ArtworkFilters): Promise<Artwork[]>;
-  /** Public lookup: artworks in Deleted items are not found. */
+  /** Public lookup: artworks in Deleted items or hidden from the site are not found. */
   getBySlug(slug: string, artistId?: string): Promise<Artwork | null>;
   /** Also returns artworks in Deleted items (check `deletedAt`), so they can be restored. */
   getById(id: string): Promise<Artwork | null>;
   create(artistId: string, input: ArtworkInput): Promise<Artwork>;
   update(id: string, input: ArtworkInput): Promise<Artwork>;
   setAvailability(id: string, availability: Availability): Promise<void>;
+  /** "Hide from site" (true) or "Show on site" (false). */
+  setHidden(id: string, hidden: boolean): Promise<void>;
   /** Moves the artwork to Deleted items. */
   moveToBin(id: string): Promise<void>;
   /** Takes the artwork out of Deleted items. */

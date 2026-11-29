@@ -80,6 +80,7 @@ interface ArtworkRow {
   cover_image: string | null;
   created_at: string;
   deleted_at?: string | null;
+  hidden?: boolean | null;
   artwork_images?: ArtworkImageRow[];
 }
 
@@ -200,6 +201,7 @@ const toArtwork = (r: ArtworkRow): Artwork => ({
     .sort((a, b) => a.displayOrder - b.displayOrder),
   createdAt: r.created_at,
   deletedAt: r.deleted_at ?? null,
+  hidden: r.hidden ?? false,
 });
 
 const toApplication = (r: ApplicationRow): ArtistApplication => ({
@@ -353,13 +355,15 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
         if (filters.availability) query = query.eq("availability", filters.availability);
         if (filters.featured !== undefined) query = query.eq("featured", filters.featured);
         query = filters.inBin ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
+        // Row Level Security already hides these from visitors; this keeps admin public-page previews honest too.
+        if (!filters.inBin && !filters.includeHidden) query = query.eq("hidden", false);
         if (filters.limit) query = query.limit(filters.limit);
         const { data, error } = await query;
         fail(error);
         return ((data ?? []) as ArtworkRow[]).map(toArtwork);
       },
       async getBySlug(slug, artistId) {
-        let query = client.from("artworks").select(ARTWORK_SELECT).eq("slug", slug).is("deleted_at", null);
+        let query = client.from("artworks").select(ARTWORK_SELECT).eq("slug", slug).is("deleted_at", null).eq("hidden", false);
         if (artistId) query = query.eq("artist_id", artistId);
         const { data, error } = await query.limit(1).maybeSingle<ArtworkRow>();
         fail(error);
@@ -392,6 +396,9 @@ export function createSupabaseDataSource(client: SupabaseClient): DataSource {
       },
       async setAvailability(id, availability) {
         fail((await client.from("artworks").update({ availability }).eq("id", id)).error);
+      },
+      async setHidden(id, hidden) {
+        fail((await client.from("artworks").update({ hidden }).eq("id", id)).error);
       },
       async moveToBin(id) {
         fail((await client.from("artworks").update({ deleted_at: new Date().toISOString() }).eq("id", id)).error);

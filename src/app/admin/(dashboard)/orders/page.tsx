@@ -33,7 +33,8 @@ export default async function OrdersPage() {
   const takings = salesThisMonth.reduce((sum, o) => sum + o.amountPaise, 0);
 
   const sellable = isPlatformAdmin
-    ? (await dataSource.artworks.list())
+    ? // Hidden works can still be sold privately (e.g. to someone who enquired), so they're listed too.
+      (await dataSource.artworks.list({ includeHidden: true }))
         .filter((a) => a.availability !== "sold")
         .map((a) => ({ id: a.id, title: a.title, artistName: artistNames[a.artistId] ?? "", price: a.price }))
     : [];
